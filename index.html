@@ -1,0 +1,1921 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام متابعة المهام اليومية للسجل العقاري — وزارة الإسكان والتخطيط العمراني</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --mohup-primary: #0f4c3a;
+      --mohup-primary-dark: #0a3528;
+      --mohup-gold: #c59f59;
+      --mohup-bg: #f4f7f6;
+    }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      background-color: var(--mohup-bg);
+      color: #1e293b;
+    }
+    .mohup-header {
+      background: linear-gradient(135deg, var(--mohup-primary-dark) 0%, var(--mohup-primary) 70%, #16654e 100%);
+      border-bottom: 4px solid var(--mohup-gold);
+    }
+    .gold-badge {
+      background: rgba(197, 159, 89, 0.18);
+      border: 1px solid rgba(197, 159, 89, 0.55);
+      color: #f8e7c4;
+    }
+    .tab-btn-active {
+      background-color: var(--mohup-primary);
+      color: #ffffff;
+    }
+    .action-chip-disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      text-decoration: line-through;
+    }
+    .toast-enter { animation: slideUp 0.25s ease-out; }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Official Print / PDF Report Styling */
+    #printReportArea { display: none; }
+    @media print {
+      body { background: #ffffff !important; color: #000000 !important; }
+      header, #alertBanner, main, footer, #pwdModal, #confirmModal, #alertEditModal, #toastBox { display: none !important; }
+      #printReportArea { display: block !important; padding: 0; margin: 0; }
+      .print-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 10px; }
+      .print-table th, .print-table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: right; }
+      .print-table th { background-color: #0f4c3a !important; color: #ffffff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .print-kpi { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; text-align: center; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="mohup-header text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
+          <svg class="w-7 h-7 text-amber-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01"/>
+          </svg>
+        </div>
+        <div>
+          <p class="text-xs text-amber-200 font-medium tracking-wide">سلطنة عُمان — وزارة الإسكان والتخطيط العمراني</p>
+          <h1 class="text-lg sm:text-xl font-bold leading-tight">تطبيق متابعة المهام اليومية — دائرة السجل العقاري</h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="connBadge" class="gold-badge text-xs px-3 py-1.5 rounded-full font-medium">وضع المعاينة المحلية</span>
+        <button id="syncNowBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 transition">
+          🔄 تحديث
+        </button>
+        <button id="navEmpBtn" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold bg-white text-emerald-950 shadow-sm hover:bg-emerald-50 transition">
+          واجهة الموظف
+        </button>
+        <button id="navMgmtBtn" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold bg-amber-500/90 text-slate-950 hover:bg-amber-400 transition flex items-center gap-1.5">
+          <span id="mgmtLockIcon">🔒</span>
+          <span>بوابة الإدارة</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Active Urgent Alert Banner -->
+  <div id="alertBanner" class="bg-amber-50 border-b border-amber-200">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center gap-2.5 text-sm text-amber-950">
+      <span class="bg-red-600 text-white text-xs font-bold px-2 py-0.5 rounded shrink-0" id="alertPriority">عاجل</span>
+      <p id="alertText" class="leading-relaxed font-medium flex-1 min-w-[200px]"></p>
+      <div class="flex items-center gap-2 mr-auto shrink-0">
+        <span id="alertDate" class="text-xs text-amber-700"></span>
+        <button id="openEditAlertBtn" type="button" class="text-xs font-bold bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-lg transition shadow-xs">✏️ تعديل التنبيه</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1">
+
+    <!-- ===================== EMPLOYEE VIEW ===================== -->
+    <section id="employeeView" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Recording Form -->
+        <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-emerald-900/5 border-b border-slate-200 px-5 py-4 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-emerald-950">تسجيل معاملة أو مهمة جديدة</h2>
+              <p class="text-xs text-slate-500 mt-0.5">مزامنة فورية مع جدول السجل العقاري المشترك</p>
+            </div>
+            <span id="todayDateChip" class="text-xs font-semibold bg-emerald-100 text-emerald-900 px-3 py-1 rounded-full"></span>
+          </div>
+
+          <form id="txForm" class="p-5 space-y-5">
+            <!-- Employee & Shift -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="empSelect" class="block text-sm font-semibold text-slate-700 mb-1.5">الموظف <span class="text-red-500">*</span></label>
+                <select id="empSelect" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-1.5">الفترة (الافتراضي: الصباحية)</label>
+                <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl border border-slate-200">
+                  <button type="button" data-shift="الفترة الصباحية" class="shift-btn py-2 px-3 rounded-lg text-xs font-bold transition bg-emerald-800 text-white shadow-sm">☀️ الفترة الصباحية</button>
+                  <button type="button" data-shift="الفترة المسائية" class="shift-btn py-2 px-3 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">🌆 الفترة المسائية</button>
+                </div>
+                <input type="hidden" id="shiftInput" value="الفترة الصباحية">
+              </div>
+            </div>
+
+            <!-- Work Mode -->
+            <div>
+              <label class="block text-sm font-semibold text-slate-700 mb-1.5">تصنيف العمل</label>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-mode="standard" class="mode-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition border-emerald-700 bg-emerald-50 text-emerald-900">معاملة (RN / PS / MOH)</button>
+                <button type="button" data-mode="office" class="mode-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition border-slate-200 bg-white text-slate-600 hover:bg-slate-50">أعمال مكتبية (≥10 ملفات)</button>
+                <button type="button" data-mode="initiative" class="mode-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition border-slate-200 bg-white text-slate-600 hover:bg-slate-50">مبادرة (≥10 ملفات)</button>
+              </div>
+              <input type="hidden" id="modeInput" value="standard">
+            </div>
+
+            <!-- Standard Transaction Input -->
+            <div id="standardFields" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="txNumberInput" class="block text-sm font-semibold text-slate-700 mb-1.5">رقم المعاملة <span class="text-red-500">*</span></label>
+                  <input id="txNumberInput" type="text" dir="ltr" placeholder="مثال: RN13C-4100255 أو PS08A-3900112" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-left font-mono focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                </div>
+                <div>
+                  <label class="block text-sm font-semibold text-slate-700 mb-1.5">رمز ونوع المعاملة (تلقائي)</label>
+                  <div class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600 min-h-[42px] flex items-center justify-between">
+                    <span id="detectedTypeName">أدخل رقم المعاملة للتعرف التلقائي</span>
+                    <span id="detectedCodePill" class="hidden text-xs font-mono font-bold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded"></span>
+                  </div>
+                </div>
+              </div>
+              <div id="ruleStatusBox" class="hidden rounded-xl p-3.5 text-xs sm:text-sm border"></div>
+              <!-- Red Notification for Previous Incomplete (نواقص) Note on RN / PS -->
+              <div id="incompleteHistoryAlert" class="hidden rounded-xl p-3.5 text-xs sm:text-sm border-2 border-red-400 bg-red-50 text-red-950 shadow-sm space-y-1">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="bg-red-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">⚠️ تنبيه نواقص سابقة</span>
+                    <span class="font-bold text-red-900">آخر ملاحظة نواقص مسجلة على هذه المعاملة:</span>
+                  </div>
+                  <span id="incompleteHistoryMeta" class="text-[11px] font-semibold text-red-700"></span>
+                </div>
+                <p id="incompleteHistoryText" class="font-bold text-red-950 leading-relaxed pr-1"></p>
+              </div>
+            </div>
+
+            <!-- Multi-File Input (Office Work / Initiatives) -->
+            <div id="multiFileFields" class="hidden space-y-2 bg-emerald-50/60 border border-emerald-200 rounded-xl p-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="filesTextarea" class="text-sm font-bold text-emerald-950">أرقام الملفات (ملف واحد في كل سطر أو مفصول بفاصلة) <span class="text-red-500">*</span></label>
+                <span id="fileCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-800">0 / 10 ملفات كحد أدنى</span>
+              </div>
+              <textarea id="filesTextarea" rows="5" dir="ltr" placeholder="9001001&#10;9001002&#10;9001003&#10;... (أدخل 10 ملفات على الأقل)" class="w-full rounded-xl border border-emerald-300 px-3 py-2 text-sm font-mono text-left bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700"></textarea>
+              <p class="text-xs text-emerald-800">قاعدة النظام: الحد الأدنى <span id="minFilesText" class="font-bold">10</span> ملفات في كل عملية تسجيل.</p>
+            </div>
+
+            <!-- Action Taken -->
+            <div>
+              <label class="block text-sm font-semibold text-slate-700 mb-1.5">الإجراء المتخذ <span class="text-red-500">*</span></label>
+              <div id="actionButtonsGroup" class="flex flex-wrap gap-2"></div>
+              <input type="hidden" id="actionInput" value="">
+            </div>
+
+            <!-- Incomplete (نواقص) Notes Box (ONLY visible for RN / PS when action === 'نواقص') -->
+            <div id="incompleteNotesWrapper" class="hidden bg-red-50/70 border border-red-300 rounded-xl p-4 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label for="incompleteNotesInput" class="block text-sm font-bold text-red-900">ملاحظات النواقص (RN / PS) <span class="text-red-600">*</span></label>
+                <span class="text-[11px] font-bold bg-red-100 text-red-800 px-2 py-0.5 rounded-full">تظهر كتنبيه أحمر عند إعادة الإدخال</span>
+              </div>
+              <textarea id="incompleteNotesInput" rows="2" placeholder="اكتب تفاصيل النواقص المطلوبة بدقة لتظهر للموظف كتنبيه أحمر عند إعادة إدخال هذه المعاملة..." class="w-full rounded-xl border border-red-300 bg-white px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-red-500"></textarea>
+            </div>
+
+            <!-- Broker Office & Compliance (ONLY visible when transaction starts with RN or PS) -->
+            <div id="brokerOfficeWrapper" class="hidden space-y-3 pt-3 border-t border-emerald-200 bg-emerald-50/40 rounded-xl p-4">
+              <div class="flex items-center justify-between">
+                <label for="officeSelect" class="block text-sm font-bold text-emerald-950">بيانات وتقييم المكتب العقاري (لمعاملات RN و PS)</label>
+                <span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">RN / PS</span>
+              </div>
+              <select id="officeSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 bg-white"></select>
+
+              <div id="complianceSection" class="hidden space-y-3 bg-white border border-slate-200 rounded-xl p-4">
+                <label class="block text-sm font-bold text-slate-800">تقييم التزام المكتب العقاري بالمتطلبات <span class="text-red-500">*</span></label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" data-compliance="مستوفي" class="comp-btn py-2.5 px-3 rounded-lg border text-sm font-bold transition border-slate-300 bg-white text-slate-700">✅ مستوفي للمتطلبات</button>
+                  <button type="button" data-compliance="غير مستوفي" class="comp-btn py-2.5 px-3 rounded-lg border text-sm font-bold transition border-slate-300 bg-white text-slate-700">⚠️ غير مستوفي (مخالفة)</button>
+                </div>
+                <input type="hidden" id="complianceInput" value="">
+
+                <div id="violationsBox" class="hidden space-y-3 pt-3 border-t border-red-100">
+                  <p class="text-xs font-bold text-red-800">حدد المخالفات المرصودة على المكتب (اختر مخالفة واحدة على الأقل):</p>
+                  <div id="violationsList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                  <div>
+                    <label for="violationNotesInput" class="block text-xs font-bold text-red-900 mb-1">ملاحظات عدم الاستيفاء (تفاصيل النقص أو الخطأ):</label>
+                    <textarea id="violationNotesInput" rows="2" placeholder="اكتب تفاصيل عدم استيفاء المكتب للمتطلبات (مثلاً: صورة الجواز غير واضحة، لم يتم إرفاق الوكالة...)" class="w-full rounded-xl border border-red-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-red-500 bg-red-50/30"></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- General Notes -->
+            <div>
+              <label for="notesInput" class="block text-sm font-semibold text-slate-700 mb-1.5">ملاحظات عامة</label>
+              <textarea id="notesInput" rows="2" placeholder="أي ملاحظات إضافية حول المعاملة..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"></textarea>
+            </div>
+
+            <div class="flex items-center gap-3 pt-1">
+              <button id="submitBtn" type="submit" class="flex-1 bg-emerald-800 hover:bg-emerald-900 text-white font-bold py-3 px-5 rounded-xl shadow-sm transition">
+                حفظ وتسجيل المعاملة
+              </button>
+              <button id="resetBtn" type="button" class="px-4 py-3 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-sm font-semibold transition">مسح</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Rules & Recent Entries -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+            <h3 class="text-sm font-bold text-emerald-950 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+              ضوابط وقواعد التسجيل المعتمدة
+            </h3>
+            <ul class="text-xs text-slate-600 space-y-2 leading-relaxed list-disc pr-4">
+              <li><strong class="text-slate-800">معاملات RN / PS / MOH:</strong> إذا سُجلت كـ <strong>مدقق</strong> لا يمكن تكرارها كـ مدقق؛ المسموح فقط <strong>مفوض</strong> أو <strong>موثق</strong> أو <strong>نواقص</strong>.</li>
+              <li><strong class="text-slate-800">حالة النواقص وملاحظاتها:</strong> عند تسجيل معاملة <strong>RN / PS</strong> كـ <strong>نواقص</strong> يظهر مربع ملاحظات النواقص، وتظهر آخر ملاحظة نواقص تلقائياً كـ <strong class="text-red-700">تنبيه أحمر</strong> عند إعادة إدخال نفس المعاملة.</li>
+              <li><strong class="text-slate-800">تقييم المكاتب العقارية (RN و PS فقط):</strong> يظهر اختيار المكتب وتقييم الاستيفاء وقائمة المخالفات وملاحظاتها تلقائياً عند إدخال معاملة تبدأ بـ <strong>RN</strong> أو <strong>PS</strong>.</li>
+              <li><strong class="text-slate-800">الأعمال المكتبية والمبادرات:</strong> يُشترط إدخال <strong>10 ملفات كحد أدنى</strong> في كل سجل.</li>
+              <li><strong class="text-slate-800">الفترة الافتراضية:</strong> الصباحية تلقائياً ما لم يغيّرها الموظف للمسائية.</li>
+            </ul>
+          </div>
+
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <h3 class="text-sm font-bold text-slate-800">آخر السجلات المتزامنة</h3>
+              <span id="recentCountBadge" class="text-xs font-bold bg-emerald-100 text-emerald-900 px-2.5 py-0.5 rounded-full">0</span>
+            </div>
+            <div id="recentEntriesList" class="divide-y divide-slate-100 max-h-[460px] overflow-y-auto"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== MANAGEMENT GATEWAY VIEW ===================== -->
+    <section id="managementView" class="hidden space-y-6">
+      <!-- Management Header & Navigation -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-emerald-950">بوابة الإدارة والإحصائيات الشاملة</h2>
+          <p class="text-xs text-slate-500">إدارة الموظفين، المعاملات، المكاتب، المخالفات، وتصدير التقارير الرسمية (PDF / Excel)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" data-mtab="monthly" class="mtab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold tab-btn-active transition">الإحصائيات الشهرية والشاملة</button>
+          <button type="button" data-mtab="weekly" class="mtab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">المتابعة الأسبوعية</button>
+          <button type="button" data-mtab="employees" class="mtab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">الموظفون</button>
+          <button type="button" data-mtab="txtypes" class="mtab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">أنواع المعاملات</button>
+          <button type="button" data-mtab="settings" class="mtab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition inline-flex items-center gap-1.5"><span>المكاتب والمخالفات والأمان</span><span id="pendingAlertsBadge" class="hidden bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span></button>
+          <button id="lockMgmtBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition">قفل البوابة</button>
+        </div>
+      </div>
+
+      <!-- Report Export Toolbar (Always handy in Management Gateway) -->
+      <div class="bg-emerald-950 text-white rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="text-lg">📊</span>
+          <div>
+            <p class="text-sm font-bold">مركز تصدير التقارير الرسمية</p>
+            <p class="text-[11px] text-emerald-200">تصدير تقارير أسبوعية أو شهرية أو إجمالية شاملة بصيغة Excel أو PDF</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="exportScopeSelect" class="rounded-xl bg-white text-slate-900 px-3 py-2 text-xs sm:text-sm font-bold border-0 focus:ring-2 focus:ring-amber-400">
+            <option value="weekly">التقرير الأسبوعي (الأسبوع المحدد)</option>
+            <option value="monthly">التقرير الشهري (الشهر المحدد)</option>
+            <option value="overall">التقرير الإجمالي الشامل (الكل)</option>
+          </select>
+          <button id="exportExcelBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow-sm">
+            <span>📥 تصدير Excel (.xlsx)</span>
+          </button>
+          <button id="exportPdfBtn" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow-sm">
+            <span>🖨️ تصدير PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- MGMT TAB 1: Monthly & Overall Statistics -->
+      <div id="mtab-monthly" class="mtab-panel space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 p-4">
+          <div class="flex items-center gap-2">
+            <label for="monthFilterSelect" class="text-sm font-bold text-slate-700">نطاق العرض:</label>
+            <select id="monthFilterSelect" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+              <option value="ALL">جميع الأشهر (الإجمالي العام)</option>
+            </select>
+          </div>
+          <span class="text-xs font-semibold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200">تظهر هذه اللوحة في بوابة الإدارة فقط</span>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-xs text-slate-500 font-semibold">إجمالي السجلات</p>
+            <p id="kpiTotalRecords" class="text-2xl font-extrabold text-emerald-900 mt-1">0</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-xs text-slate-500 font-semibold">الصباحية / المسائية</p>
+            <p id="kpiShiftSplit" class="text-2xl font-extrabold text-amber-700 mt-1">0 / 0</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-xs text-slate-500 font-semibold">إجمالي الملفات المنجزة</p>
+            <p id="kpiTotalFiles" class="text-2xl font-extrabold text-teal-800 mt-1">0</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-xs text-slate-500 font-semibold">نسبة التزام المكاتب</p>
+            <p id="kpiComplianceRate" class="text-2xl font-extrabold text-emerald-700 mt-1">100%</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-800 mb-3">توزيع السجلات حسب الإجراء المتخذ</h3>
+            <div class="relative h-64"><canvas id="actionsChart"></canvas></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-800 mb-3">أكثر مخالفات المكاتب العقارية تكراراً</h3>
+            <div class="relative h-64"><canvas id="violationsChart"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Employee Monthly Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
+            <h3 class="text-sm font-bold text-slate-800">الإحصائية الشهرية لأداء الموظفين</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-right">
+              <thead class="bg-emerald-900 text-white">
+                <tr>
+                  <th class="px-3 py-2.5">الرقم الوظيفي</th>
+                  <th class="px-3 py-2.5">اسم الموظف</th>
+                  <th class="px-3 py-2.5">الإجمالي</th>
+                  <th class="px-3 py-2.5">صباحية</th>
+                  <th class="px-3 py-2.5">مسائية</th>
+                  <th class="px-3 py-2.5">مدقق</th>
+                  <th class="px-3 py-2.5">مفوض</th>
+                  <th class="px-3 py-2.5">موثق</th>
+                  <th class="px-3 py-2.5">نواقص</th>
+                  <th class="px-3 py-2.5">الملفات</th>
+                </tr>
+              </thead>
+              <tbody id="monthlyEmpTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Broker Office Compliance Summary Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
+            <h3 class="text-sm font-bold text-slate-800">تقييم التزام المكاتب العقارية (معاملات RN و PS)</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-right">
+              <thead class="bg-slate-800 text-white">
+                <tr>
+                  <th class="px-3 py-2.5">اسم المكتب العقاري</th>
+                  <th class="px-3 py-2.5">إجمالي المعاملات</th>
+                  <th class="px-3 py-2.5">مستوفي</th>
+                  <th class="px-3 py-2.5">غير مستوفي</th>
+                  <th class="px-3 py-2.5">نسبة الالتزام</th>
+                </tr>
+              </thead>
+              <tbody id="brokerStatsTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- MGMT TAB 2: Weekly Monitoring -->
+      <div id="mtab-weekly" class="mtab-panel hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <label for="weekStartPicker" class="text-sm font-bold text-slate-700">بداية الأسبوع (السبت):</label>
+            <input id="weekStartPicker" type="date" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+          </div>
+          <p id="weekRangeLabel" class="text-xs font-semibold text-slate-600"></p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
+            <h3 class="text-sm font-bold text-slate-800">جدول المتابعة الأسبوعية التفصيلية للموظفين (السبت — الخميس)</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-right">
+              <thead class="bg-emerald-900 text-white">
+                <tr>
+                  <th class="px-3 py-2.5">الموظف</th>
+                  <th class="px-2 py-2.5">السبت</th>
+                  <th class="px-2 py-2.5">الأحد</th>
+                  <th class="px-2 py-2.5">الإثنين</th>
+                  <th class="px-2 py-2.5">الثلاثاء</th>
+                  <th class="px-2 py-2.5">الأربعاء</th>
+                  <th class="px-2 py-2.5">الخميس</th>
+                  <th class="px-3 py-2.5">الإجمالي</th>
+                  <th class="px-2 py-2.5">صباحية</th>
+                  <th class="px-2 py-2.5">مسائية</th>
+                  <th class="px-2 py-2.5">الملفات</th>
+                  <th class="px-2 py-2.5">مخالفات مكاتب</th>
+                </tr>
+              </thead>
+              <tbody id="weeklyTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- MGMT TAB 3: Employees (Add / Edit / Delete) -->
+      <div id="mtab-employees" class="mtab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-4 h-fit">
+          <h3 class="text-sm font-bold text-emerald-950">إضافة / تعديل موظف</h3>
+          <form id="empMgmtForm" class="space-y-3">
+            <div>
+              <label for="mEmpId" class="block text-xs font-semibold text-slate-600 mb-1">الرقم الوظيفي</label>
+              <input id="mEmpId" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            </div>
+            <div>
+              <label for="mEmpName" class="block text-xs font-semibold text-slate-600 mb-1">الاسم الكامل</label>
+              <input id="mEmpName" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            </div>
+            <div>
+              <label for="mEmpStatus" class="block text-xs font-semibold text-slate-600 mb-1">الحالة</label>
+              <select id="mEmpStatus" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                <option value="نشط">نشط</option>
+                <option value="غير نشط">غير نشط</option>
+              </select>
+            </div>
+            <button type="submit" class="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-bold py-2.5 rounded-xl text-sm">حفظ بيانات الموظف</button>
+          </form>
+        </div>
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2">
+            <h3 class="text-sm font-bold text-slate-800">قائمة الموظفين</h3>
+            <div class="flex items-center gap-2">
+              <input id="empSearchInput" type="search" placeholder="بحث بالاسم أو الرقم..." class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs">
+              <span id="empCountLabel" class="text-xs font-bold text-emerald-800"></span>
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-[460px] overflow-y-auto">
+            <table class="w-full text-sm text-right">
+              <thead class="bg-slate-100 text-slate-700 sticky top-0">
+                <tr><th class="px-4 py-2.5">الرقم الوظيفي</th><th class="px-4 py-2.5">الاسم</th><th class="px-4 py-2.5">الحالة</th><th class="px-4 py-2.5">إجراءات</th></tr>
+              </thead>
+              <tbody id="empMgmtTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- MGMT TAB 4: Transaction Types (Add / Edit / Delete) -->
+      <div id="mtab-txtypes" class="mtab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-4 h-fit">
+          <h3 class="text-sm font-bold text-emerald-950">إضافة / تعديل نوع معاملة</h3>
+          <form id="txTypeMgmtForm" class="space-y-3">
+            <div>
+              <label for="mTxCode" class="block text-xs font-semibold text-slate-600 mb-1">رمز المعاملة</label>
+              <input id="mTxCode" type="text" dir="ltr" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-left font-mono">
+            </div>
+            <div>
+              <label for="mTxName" class="block text-xs font-semibold text-slate-600 mb-1">نوع المعاملة</label>
+              <input id="mTxName" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            </div>
+            <button type="submit" class="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-bold py-2.5 rounded-xl text-sm">حفظ نوع المعاملة</button>
+          </form>
+        </div>
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2">
+            <h3 class="text-sm font-bold text-slate-800">رموز وأنواع المعاملات</h3>
+            <div class="flex items-center gap-2">
+              <input id="txSearchInput" type="search" placeholder="بحث بالرمز أو النوع..." class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs">
+              <span id="txTypeCountLabel" class="text-xs font-bold text-emerald-800"></span>
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-[460px] overflow-y-auto">
+            <table class="w-full text-sm text-right">
+              <thead class="bg-slate-100 text-slate-700 sticky top-0">
+                <tr><th class="px-4 py-2.5">الرمز</th><th class="px-4 py-2.5">نوع المعاملة</th><th class="px-4 py-2.5">إجراءات</th></tr>
+              </thead>
+              <tbody id="txTypeMgmtTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- MGMT TAB 5: Broker Offices, Violations, Alerts & Security (Add / Remove) -->
+      <div id="mtab-settings" class="mtab-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-emerald-950">إدارة المكاتب العقارية (إضافة / حذف)</h3>
+            <span id="officeCountLabel" class="text-xs font-bold text-emerald-800"></span>
+          </div>
+          <form id="addOfficeForm" class="flex gap-2">
+            <input id="newOfficeInput" type="text" required placeholder="اسم المكتب العقاري الجديد..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <button type="submit" class="bg-emerald-800 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-emerald-900">إضافة</button>
+          </form>
+          <div id="officesChips" class="flex flex-wrap gap-1.5 max-h-56 overflow-y-auto pt-1"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-emerald-950">إدارة قائمة المخالفات (إضافة / حذف)</h3>
+            <span id="violationCountLabel" class="text-xs font-bold text-red-700"></span>
+          </div>
+          <form id="addViolationForm" class="flex gap-2">
+            <input id="newViolationInput" type="text" required placeholder="وصف المخالفة الجديدة..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <button type="submit" class="bg-emerald-800 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-emerald-900">إضافة</button>
+          </form>
+          <div id="violationsChips" class="flex flex-wrap gap-1.5 max-h-56 overflow-y-auto pt-1"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-emerald-950">طلبات تعديل التنبيهات من الموظفين (الموافقة / الرفض)</h3>
+            <span id="pendingAlertsCountText" class="text-xs font-bold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full">0 معلق</span>
+          </div>
+          <div id="pendingAlertsList" class="space-y-2.5 max-h-60 overflow-y-auto"></div>
+          <div class="pt-3 border-t border-slate-200 space-y-2.5">
+            <h4 class="text-xs font-bold text-slate-700">أو نشر / تعديل التنبيه مباشرة (اعتماد فوري من الإدارة)</h4>
+            <form id="addAlertForm" class="space-y-2.5">
+              <div class="flex gap-2">
+                <select id="newAlertPriority" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                  <option value="عاجل">عاجل</option><option value="مهم">مهم</option><option value="عادي">عادي</option>
+                </select>
+                <input id="newAlertText" type="text" required placeholder="اكتب نص التنبيه لنشره فوراً..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm">
+              </div>
+              <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-xl text-sm font-bold">نشر التنبيه الآن</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+          <h3 class="text-sm font-bold text-emerald-950">تغيير كلمة مرور بوابة الإدارة</h3>
+          <form id="changePwdForm" class="space-y-3">
+            <input id="newPwdInput" type="password" required minlength="4" placeholder="كلمة المرور الجديدة (4 أحرف على الأقل)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <input id="confirmPwdInput" type="password" required minlength="4" placeholder="تأكيد كلمة المرور الجديدة" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <button type="submit" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl text-sm font-bold">تحديث كلمة المرور</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Official Printable PDF Report Area -->
+  <section id="printReportArea"></section>
+
+  <!-- Password Modal -->
+  <div id="pwdModal" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4 border border-slate-200">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-emerald-950">تسجيل دخول بوابة الإدارة</h3>
+        <button id="closePwdModal" type="button" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+      </div>
+      <p class="text-xs text-slate-500">أدخل كلمة مرور الإدارة المسجلة في جدول Google Sheets للوصول إلى الإحصائيات وتصدير التقارير وإدارة البيانات.</p>
+      <form id="pwdForm" class="space-y-3">
+        <input id="pwdInput" type="password" required placeholder="كلمة المرور..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700">
+        <p id="pwdError" class="hidden text-xs text-red-600 font-semibold"></p>
+        <button id="pwdSubmitBtn" type="submit" class="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-bold py-2.5 rounded-xl text-sm">دخول</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Employee Notification Edit Request Modal -->
+  <div id="alertEditModal" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4 border border-slate-200">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-emerald-950">تعديل / اقتراح تنبيه للشريط العاجل</h3>
+        <button id="closeAlertEditModal" type="button" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+      </div>
+      <p class="text-xs text-slate-500 leading-relaxed">يمكنك تعديل نص التنبيه الحالي أو اقتراح تنبيه جديد، ولن يُنشر في شريط الموظفين إلا بعد <strong class="text-emerald-900">موافقة الإدارة</strong>.</p>
+      <form id="empAlertEditForm" class="space-y-3">
+        <div>
+          <label for="empAlertAuthor" class="block text-xs font-bold text-slate-700 mb-1">اسم الموظف مقدم التعديل <span class="text-red-500">*</span></label>
+          <select id="empAlertAuthor" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700"></select>
+        </div>
+        <div>
+          <label for="empAlertPriority" class="block text-xs font-bold text-slate-700 mb-1">درجة الأهمية</label>
+          <select id="empAlertPriority" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700">
+            <option value="عاجل">عاجل</option>
+            <option value="مهم">مهم</option>
+            <option value="عادي">عادي</option>
+          </select>
+        </div>
+        <div>
+          <label for="empAlertText" class="block text-xs font-bold text-slate-700 mb-1">نص التنبيه المقترح <span class="text-red-500">*</span></label>
+          <textarea id="empAlertText" rows="3" required placeholder="اكتب نص التنبيه المعدّل..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="cancelAlertEditBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-100">إلغاء</button>
+          <button id="submitAlertEditBtn" type="submit" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold">إرسال لموافقة الإدارة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- In-Page Delete Confirmation Modal -->
+  <div id="confirmModal" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4 border border-slate-200">
+      <h3 class="text-base font-bold text-red-800">تأكيد الحذف</h3>
+      <p id="confirmMessage" class="text-sm text-slate-600 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="confirmCancelBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50">إلغاء</button>
+        <button id="confirmOkBtn" type="button" class="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-sm font-bold">نعم، حذف</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-5 z-50 max-w-md rounded-xl shadow-lg px-4 py-3 text-sm font-semibold text-white toast-enter"></div>
+
+  <footer class="text-center text-xs text-slate-400 py-4 border-t border-slate-200 bg-white mt-auto">
+    وزارة الإسكان والتخطيط العمراني — دائرة السجل العقاري بمحافظة البريمي © 2026/2027
+  </footer>
+
+  <script>
+    // =========================================================================
+    // CONFIG: Paste your deployed Google Apps Script Web App URL (/exec) below
+    // =========================================================================
+    const GAS_API_URL = 'PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE';
+
+    function isApiConfigured() {
+      return typeof GAS_API_URL === 'string' && GAS_API_URL.startsWith('https://script.google.com/macros/s/');
+    }
+
+    async function apiCall(action, payload) {
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ action }, payload || {})),
+        redirect: 'follow'
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    }
+
+    const ALL_ACTIONS = ['مدقق', 'مفوض', 'موثق', 'نواقص', 'انجزت'];
+
+    const state = {
+      employees: [
+        { id: '7316', name: 'أحمد بن سالم بن مصبح الهنائي', status: 'نشط' },
+        { id: '6591', name: 'بدر بن مانع بن سعيد الغافري', status: 'نشط' },
+        { id: '9345', name: 'حمد بن سالم بن سعيد الزيدي', status: 'نشط' },
+        { id: '8018', name: 'نعمة بنت سعيد بن حمدان الهنائية', status: 'نشط' },
+        { id: '8566', name: 'زوينة بنت سلطان بن خلف المعمرية', status: 'نشط' },
+        { id: '9575', name: 'سيف بن عامر بن راشد المعمري', status: 'نشط' },
+        { id: '10995235', name: 'عائشة بنت سليمان بن علي الغيثية', status: 'نشط' },
+        { id: '8299', name: 'عبدالله بن سالم بن حمد الزيدي', status: 'نشط' },
+        { id: '8870', name: 'شمساء بنت حليس بن محمد الروشدي', status: 'نشط' },
+        { id: '8904', name: 'ايمان بنت سلطان بن شاهين البادية', status: 'نشط' },
+        { id: '8028', name: 'محمد بن حمدان بن سعيد الكعبي', status: 'نشط' },
+        { id: '8264', name: 'حمد بن خالد بن سعيد المنعي', status: 'نشط' },
+        { id: '8027568', name: 'مصطفى بن سالم بن سعيد البادي', status: 'نشط' },
+        { id: '3172916', name: 'م أحمد بن علي بن عبدالله الفزاري', status: 'نشط' },
+        { id: '2465', name: 'أحمد بن سالم بن ناصر الكلباني', status: 'نشط' },
+        { id: '9322', name: 'احمد بن عبيد بن سليمان بن سالم الشبلي', status: 'نشط' }
+      ],
+      transactionTypes: [
+        { code: 'RN23A', name: 'خدمة تسجيل موثق خارجي' },
+        { code: 'OV23A', name: 'إثبات الملك' },
+        { code: 'PS01A', name: 'تقسيم قطع الارض' },
+        { code: 'PS08A', name: 'تحديث رسم مساحي حديث' },
+        { code: 'PS14E', name: 'دمج قطعتين او اكثر' },
+        { code: 'PS14F', name: 'تقسيم الارض الزراعية مع تغير لاستخدام' },
+        { code: 'PS03A', name: 'تغيير استعمال قطعة الأرض' },
+        { code: 'PS14H', name: 'اعادة تشكيل قطعة ارض' },
+        { code: 'PS14D', name: 'استقطاع قطعة ارض سكنية' },
+        { code: 'PS01E', name: 'تعديل قطعة ارض' },
+        { code: 'RN01A', name: 'بدل فاقد' },
+        { code: 'RN01C', name: 'تصحيح الاسم' },
+        { code: 'RN01D', name: 'شهادة بيانات عقارية' },
+        { code: 'RN01G', name: 'تصحيح بيانات عن طريق موظف' },
+        { code: 'RN04A', name: 'رهن' },
+        { code: 'RN05B', name: 'نقل رهن من جهة الى جهة' },
+        { code: 'RN06A', name: 'فك الرهن' },
+        { code: 'RN07A', name: 'حصر ارث' },
+        { code: 'RN10A', name: 'هبة' },
+        { code: 'RN14A', name: 'مبادلة' },
+        { code: 'RN12A', name: 'قسمة' },
+        { code: 'RN13C', name: 'بيع' },
+        { code: 'RN18D', name: 'تسجيل حكم نهائي متعلق بتملك العقار - بيع' },
+        { code: 'RN18A', name: 'تسجيل حكم نهائي متعلق بتملك العقار - فسمة' },
+        { code: 'RN18B', name: 'تسجيل حكم نهائي متعلق بتملك العقار - إرث' },
+        { code: 'RN18C', name: 'تسجيل حكم نهائي متعلق بتملك العقار - هبة' },
+        { code: 'PS14A', name: 'فصل جزء من الأرض ودمجه مع ارض مجاورة' },
+        { code: 'RN01F', name: 'خدمه تصحيح بيانات السجل العقاري' },
+        { code: 'RN09A', name: 'تسجيل وقف' },
+        { code: 'MOH', name: 'تسجيل بلاغ على منصة أملاك' },
+        { code: 'م', name: 'مبادرة' },
+        { code: 'ا', name: 'اعمال مكتبية' },
+        { code: 'PS07A', name: 'اعتماد تقسيم المباني الى شقق و طبقات' },
+        { code: 'PS01B', name: 'دمج قطع أرض' }
+      ],
+      offices: [
+        'أبو أنس الغيلاني للاعمال الرائدة - جمعه صالح محمد مسلم الغيلاني',
+        'أبو عادل الغماري للتجارة(أمجاد المحافظة)',
+        'أبو مهرة الكندي للتجارة',
+        'أبو وجدان المقبالي للتجارة',
+        'ابراج بوشر المتحدة - علي حيدر ابراهيم اللواتي',
+        'الباشق الأنيق للتجارة - عبدالحميد علي سالم الحكماني',
+        'الجهود للعقارات',
+        'الرائد للعقارات - خالد عبدالله علي العويسي',
+        'الطموح المتميزللتجارة - زكريا احمد سيف العميري',
+        'المؤثر للأعمال - خالد ناصر سالم الخروصي',
+        'المرتب للتجارة - خالد سالم خلفان العيسائي',
+        'إعمار السلام المميزة للتجارة',
+        'بدر بن سيف بن خميس العيسائي للتجارة',
+        'بصمة الابداع للوساطة العقارية',
+        'خبير العقارات والتجارة - اسماعيل راشد حمود المعمري',
+        'دار الخليج للتجارة و المقاولات',
+        'شركة رؤية الدار الاولى',
+        'شركة سالم بن سلطان بن محمد البادي و شركاه',
+        'شركة علي بن محمد بن حميد العلوي واولاده للتجارة - جابر علي محمد العلوي',
+        'عبدالرحمن بن داد بن محمد البلوشي للتجارة',
+        'فيافي العداسية للتجارة - عمر محمد مسعود التوبي',
+        'فيرونا للاستثمار - راشد سعيد علي البطيني',
+        'مؤسسة التمار - هاني كاظم هاشم الموسوي',
+        'مؤسسة السوامح الوطنية',
+        'محمد بن خالد بن سعيد الحبسي للتجارة - محمد خالد سعيد الحبسي',
+        'محمود بن سعيد بن حمد الحكماني للتجارة والمقاولات',
+        'مرسى الاتحاد للعقارات',
+        'مسكني للاستشارات الهندسية',
+        'مشاريع القاسمي والسيابي المتحدة - ابراهيم حمد محمد السيابي',
+        'مشاريع الهيال الذهبية للتجارة'
+      ],
+      violations: [
+        'عدم وضوح المرفقات',
+        'نقص في المرفقات / مرفق مطلوب غير مرفق',
+        'تقديم نوع معاملة خاطئ',
+        'مرفقات منتهية الصلاحية',
+        'عدم تطابق البيانات مع السند أو الرسم المساحي',
+        'عدم إرفاق التوكيل أو التفويض القانوني'
+      ],
+      activeAlert: {
+        date: '2026-12-29',
+        priority: 'عاجل',
+        text: 'RN07A-4338994 يرجى الانتباه من المعاملة حيث ان العقار عبارة عن مسكن اجتماعي لا يمكن ان ينتقل بالارث الا بموافقة من الاسكان الاجتماعي'
+      },
+      pendingAlerts: [],
+      minFiles: 10,
+      defaultShift: 'الفترة الصباحية',
+      entries: [],
+      lastMgmtData: null,
+      mgmtUnlocked: false,
+      enteredPwd: '',
+      localPwd: 'MOHUP2026',
+      pendingConfirmFn: null,
+      currentRule: { isControlled: false, allowedActions: ALL_ACTIONS, message: '' },
+      charts: { actions: null, violations: null }
+    };
+
+    function showToast(msg, isError) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.className = 'fixed bottom-5 left-5 z-50 max-w-md rounded-xl shadow-lg px-4 py-3 text-sm font-semibold text-white toast-enter ' + (isError ? 'bg-red-700' : 'bg-emerald-800');
+      box.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => box.classList.add('hidden'), 4200);
+    }
+
+    function askConfirm(message, onYes) {
+      document.getElementById('confirmMessage').textContent = message;
+      state.pendingConfirmFn = onYes;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function todayISO() { return new Date().toISOString().slice(0, 10); }
+
+    function getSaturdayISO(refDate) {
+      const d = new Date(refDate);
+      d.setDate(d.getDate() - ((d.getDay() + 1) % 7));
+      return d.toISOString().slice(0, 10);
+    }
+
+    function renderAlert() {
+      const banner = document.getElementById('alertBanner');
+      banner.classList.remove('hidden');
+      const prioEl = document.getElementById('alertPriority');
+      const txtEl = document.getElementById('alertText');
+      const dtEl = document.getElementById('alertDate');
+      if (!state.activeAlert || !state.activeAlert.text) {
+        prioEl.textContent = 'تنبيه';
+        prioEl.className = 'bg-slate-500 text-white text-xs font-bold px-2 py-0.5 rounded shrink-0';
+        txtEl.textContent = 'لا يوجد تنبيه نشط حالياً.';
+        dtEl.textContent = '';
+        return;
+      }
+      const p = state.activeAlert.priority || 'عاجل';
+      prioEl.textContent = p;
+      prioEl.className = (p === 'عاجل' ? 'bg-red-600' : (p === 'مهم' ? 'bg-amber-600' : 'bg-emerald-700')) + ' text-white text-xs font-bold px-2 py-0.5 rounded shrink-0';
+      txtEl.textContent = state.activeAlert.text;
+      dtEl.textContent = state.activeAlert.date || '';
+    }
+
+    function populateDropdowns() {
+      const empSel = document.getElementById('empSelect');
+      const prevEmp = empSel.value;
+      const activeEmps = state.employees.filter(e => e.status !== 'غير نشط');
+      empSel.innerHTML = '<option value="">-- اختر الموظف --</option>' +
+        activeEmps.map(e => `<option value="${e.id}">${e.name} (${e.id})</option>`).join('');
+      if (prevEmp) empSel.value = prevEmp;
+
+      const alertAuthSel = document.getElementById('empAlertAuthor');
+      if (alertAuthSel) {
+        const prevAuth = alertAuthSel.value;
+        alertAuthSel.innerHTML = '<option value="">-- اختر اسمك --</option>' +
+          activeEmps.map(e => `<option value="${e.name.replace(/"/g, '&quot;')}">${e.name}</option>`).join('');
+        if (prevAuth) alertAuthSel.value = prevAuth;
+      }
+
+      const offSel = document.getElementById('officeSelect');
+      const prevOff = offSel.value;
+      offSel.innerHTML = '<option value="">-- بدون مكتب عقاري (تقديم شخصي / داخلي) --</option>' +
+        state.offices.map(o => `<option value="${o.replace(/"/g, '&quot;')}">${o}</option>`).join('');
+      if (prevOff) offSel.value = prevOff;
+
+      document.getElementById('violationsList').innerHTML = state.violations.map((v, idx) => `
+        <label class="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 cursor-pointer hover:border-red-300">
+          <input type="checkbox" name="violationCheck" value="${v.replace(/"/g, '&quot;')}" id="vio_${idx}" class="accent-red-600 w-4 h-4">
+          <span>${v}</span>
+        </label>
+      `).join('');
+      document.getElementById('minFilesText').textContent = state.minFiles;
+    }
+
+    function renderActionButtons() {
+      const group = document.getElementById('actionButtonsGroup');
+      const currentVal = document.getElementById('actionInput').value;
+      const allowed = state.currentRule.allowedActions || ALL_ACTIONS;
+      group.innerHTML = ALL_ACTIONS.map(act => {
+        const isAllowed = allowed.includes(act);
+        const isSelected = currentVal === act && isAllowed;
+        let cls = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition ';
+        if (!isAllowed) cls += 'bg-slate-100 text-slate-400 border-slate-200 action-chip-disabled';
+        else if (isSelected) cls += 'bg-emerald-800 text-white border-emerald-800 shadow-sm';
+        else cls += 'bg-white text-slate-700 border-slate-300 hover:border-emerald-600 hover:bg-emerald-50';
+        return `<button type="button" data-action="${act}" ${isAllowed ? '' : 'disabled'} class="action-btn ${cls}">${act}</button>`;
+      }).join('');
+      if (currentVal && !allowed.includes(currentVal)) document.getElementById('actionInput').value = '';
+      group.querySelectorAll('.action-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('actionInput').value = btn.dataset.action;
+          renderActionButtons();
+          updateIncompleteNotesVisibility();
+        });
+      });
+      updateIncompleteNotesVisibility();
+    }
+
+    function updateIncompleteNotesVisibility() {
+      const mode = document.getElementById('modeInput').value;
+      const txVal = document.getElementById('txNumberInput').value.trim();
+      const actionVal = document.getElementById('actionInput').value;
+      const showInc = (mode === 'standard') && /^(RN|PS)/i.test(txVal) && (actionVal === 'نواقص');
+      const wrap = document.getElementById('incompleteNotesWrapper');
+      if (!wrap) return;
+      wrap.classList.toggle('hidden', !showInc);
+      if (!showInc) {
+        document.getElementById('incompleteNotesInput').value = '';
+      }
+    }
+
+    function updateBrokerSectionVisibility() {
+      const mode = document.getElementById('modeInput').value;
+      const txVal = document.getElementById('txNumberInput').value.trim();
+      const showBroker = (mode === 'standard') && /^(RN|PS)/i.test(txVal);
+      const wrap = document.getElementById('brokerOfficeWrapper');
+      wrap.classList.toggle('hidden', !showBroker);
+      if (!showBroker) {
+        document.getElementById('officeSelect').value = '';
+        document.getElementById('complianceInput').value = '';
+        document.getElementById('complianceSection').classList.add('hidden');
+        document.getElementById('violationsBox').classList.add('hidden');
+        document.getElementById('violationNotesInput').value = '';
+      }
+      updateIncompleteNotesVisibility();
+    }
+
+    function evaluateLocalRule(txNumber) {
+      const norm = String(txNumber || '').trim().toUpperCase().replace(/\s+/g, '');
+      const isControlled = /^(RN|PS|MOH)/i.test(norm);
+      if (!norm || !isControlled) return { isControlled: false, allowedActions: ALL_ACTIONS, history: [], lastIncompleteNote: null, message: '' };
+      const history = state.entries.filter(e => String(e.txNumber || '').trim().toUpperCase().replace(/\s+/g, '') === norm);
+      if (history.length === 0) return { isControlled: true, allowedActions: ALL_ACTIONS, history: [], lastIncompleteNote: null, message: 'معاملة جديدة غير مسجلة مسبقاً — يمكنك اختيار الإجراء المناسب.' };
+
+      let lastIncompleteNote = null;
+      if (/^(RN|PS)/i.test(norm)) {
+        const lastInc = history.find(e => e.action === 'نواقص');
+        if (lastInc && lastInc.notes) {
+          const m = String(lastInc.notes).match(/\[ملاحظة نواقص\]:\s*([^|]+)/);
+          const cleanNote = m ? m[1].trim() : String(lastInc.notes).trim();
+          if (cleanNote) lastIncompleteNote = { note: cleanNote, date: lastInc.date || '', empName: lastInc.empName || lastInc.empId || '' };
+        }
+      }
+
+      const last = history[0];
+      if (last.action === 'مدقق') return { isControlled: true, allowedActions: ['مفوض', 'موثق', 'نواقص'], history, lastIncompleteNote, message: `مسجلة مسبقاً كـ (مدقق) بتاريخ ${last.date} — المسموح فقط: مفوض، موثق، أو نواقص.` };
+      if (last.action === 'نواقص') return { isControlled: true, allowedActions: ['مدقق', 'مفوض', 'نواقص'], history, lastIncompleteNote, message: `آخر إجراء مسجل هو (نواقص) بتاريخ ${last.date} — المسموح الآن: مدقق، مفوض، أو نواقص.` };
+      if (last.action === 'مفوض') return { isControlled: true, allowedActions: ['موثق', 'نواقص'], history, lastIncompleteNote, message: `مسجلة مسبقاً كـ (مفوض) بتاريخ ${last.date} — المسموح الآن: موثق أو نواقص.` };
+      return { isControlled: true, allowedActions: [], history, lastIncompleteNote, message: `تم إغلاق هذه المعاملة مسبقاً بإجراء (${last.action}).` };
+    }
+
+    function applyRuleUI(rule) {
+      state.currentRule = rule;
+      const box = document.getElementById('ruleStatusBox');
+      if (!rule.isControlled || !rule.message) {
+        box.classList.add('hidden');
+      } else {
+        box.classList.remove('hidden');
+        if (rule.allowedActions.length === 0) box.className = 'rounded-xl p-3.5 text-xs sm:text-sm border bg-red-50 border-red-300 text-red-900 font-semibold';
+        else if (rule.history && rule.history.length > 0) box.className = 'rounded-xl p-3.5 text-xs sm:text-sm border bg-amber-50 border-amber-300 text-amber-950 font-semibold';
+        else box.className = 'rounded-xl p-3.5 text-xs sm:text-sm border bg-emerald-50 border-emerald-300 text-emerald-900 font-medium';
+        box.textContent = rule.message;
+      }
+
+      const incAlert = document.getElementById('incompleteHistoryAlert');
+      if (incAlert) {
+        if (rule.lastIncompleteNote && rule.lastIncompleteNote.note) {
+          incAlert.classList.remove('hidden');
+          document.getElementById('incompleteHistoryText').textContent = rule.lastIncompleteNote.note;
+          document.getElementById('incompleteHistoryMeta').textContent = `${rule.lastIncompleteNote.empName ? 'بواسطة: ' + rule.lastIncompleteNote.empName : ''}${rule.lastIncompleteNote.date ? ' — ' + rule.lastIncompleteNote.date : ''}`;
+        } else {
+          incAlert.classList.add('hidden');
+        }
+      }
+      renderActionButtons();
+    }
+
+    function handleTxNumberChange() {
+      const val = document.getElementById('txNumberInput').value.trim();
+      const nameEl = document.getElementById('detectedTypeName');
+      const codeEl = document.getElementById('detectedCodePill');
+      updateBrokerSectionVisibility();
+
+      if (!val) {
+        nameEl.textContent = 'أدخل رقم المعاملة للتعرف التلقائي';
+        codeEl.classList.add('hidden');
+        return applyRuleUI({ isControlled: false, allowedActions: ALL_ACTIONS, message: '' });
+      }
+      const code = val.startsWith('9') ? 'م' : ((val.match(/^([^-]+)/) || ['', ''])[1].trim().toUpperCase());
+      const found = state.transactionTypes.find(t => t.code.toUpperCase() === code.toUpperCase());
+      codeEl.textContent = code || '—';
+      codeEl.classList.remove('hidden');
+      nameEl.textContent = found ? found.name : 'رمز غير معرف في القائمة';
+
+      if (isApiConfigured() && /^(RN|PS|MOH)/i.test(val)) {
+        clearTimeout(window._ruleTimer);
+        window._ruleTimer = setTimeout(async () => {
+          try {
+            const rule = await apiCall('checkTransactionRule', { txNumber: val });
+            if (rule && rule.ok) applyRuleUI(rule);
+          } catch (e) {
+            applyRuleUI(evaluateLocalRule(val));
+          }
+        }, 350);
+      } else {
+        applyRuleUI(evaluateLocalRule(val));
+      }
+    }
+
+    function parseFilesList() {
+      const raw = document.getElementById('filesTextarea').value || '';
+      return [...new Set(raw.split(/[\n,،;]+/).map(s => s.trim()).filter(Boolean))];
+    }
+
+    function updateFileCounter() {
+      const files = parseFilesList();
+      const badge = document.getElementById('fileCountBadge');
+      const ok = files.length >= state.minFiles;
+      badge.textContent = `${files.length} / ${state.minFiles} ملفات كحد أدنى`;
+      badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full ' + (ok ? 'bg-emerald-100 text-emerald-900' : 'bg-red-100 text-red-800');
+    }
+
+    function renderRecentEntries() {
+      const list = document.getElementById('recentEntriesList');
+      document.getElementById('recentCountBadge').textContent = state.entries.length;
+      if (state.entries.length === 0) {
+        list.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">لا توجد معاملات مسجلة بعد.</div>';
+        return;
+      }
+      list.innerHTML = state.entries.slice(0, 30).map(e => `
+        <div class="p-3.5 hover:bg-slate-50 transition space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-xs font-bold text-emerald-900">${e.txNumber || e.txType}</span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900">${e.action}</span>
+              <span class="text-[11px] px-2 py-0.5 rounded-full ${e.shift === 'الفترة المسائية' ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-800'}">${e.shift === 'الفترة المسائية' ? 'مسائية' : 'صباحية'}</span>
+            </div>
+          </div>
+          <p class="text-xs text-slate-700 font-medium">${e.empName} — <span class="text-slate-500">${e.txType}</span> ${e.fileCount > 1 ? `<span class="text-emerald-700 font-bold">(${e.fileCount} ملف)</span>` : ''}</p>
+          ${e.office ? `<p class="text-[11px] text-slate-500">المكتب: ${e.office} — <span class="${e.compliance === 'غير مستوفي' ? 'text-red-600 font-bold' : 'text-emerald-700 font-semibold'}">${e.compliance}</span>${e.violations ? ' (' + e.violations + ')' : ''}</p>` : ''}
+          ${e.notes ? `<p class="text-[11px] text-slate-500 truncate">${e.notes}</p>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function setShift(shiftVal) {
+      document.getElementById('shiftInput').value = shiftVal;
+      document.querySelectorAll('.shift-btn').forEach(b => {
+        const active = b.dataset.shift === shiftVal;
+        b.className = 'shift-btn py-2 px-3 rounded-lg text-xs font-bold transition ' + (active ? 'bg-emerald-800 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900');
+      });
+    }
+
+    function setMode(mode) {
+      document.getElementById('modeInput').value = mode;
+      document.querySelectorAll('.mode-btn').forEach(b => {
+        const active = b.dataset.mode === mode;
+        b.className = 'mode-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition ' + (active ? 'border-emerald-700 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50');
+      });
+      const isMulti = (mode === 'office' || mode === 'initiative');
+      document.getElementById('standardFields').classList.toggle('hidden', isMulti);
+      document.getElementById('multiFileFields').classList.toggle('hidden', !isMulti);
+      updateBrokerSectionVisibility();
+      if (isMulti) { applyRuleUI({ isControlled: false, allowedActions: ALL_ACTIONS, message: '' }); updateFileCounter(); }
+      else handleTxNumberChange();
+    }
+
+    function setCompliance(val) {
+      document.getElementById('complianceInput').value = val;
+      document.querySelectorAll('.comp-btn').forEach(b => {
+        const active = b.dataset.compliance === val;
+        if (active && val === 'مستوفي') b.className = 'comp-btn py-2.5 px-3 rounded-lg border text-sm font-bold transition border-emerald-600 bg-emerald-100 text-emerald-900';
+        else if (active && val === 'غير مستوفي') b.className = 'comp-btn py-2.5 px-3 rounded-lg border text-sm font-bold transition border-red-600 bg-red-100 text-red-900';
+        else b.className = 'comp-btn py-2.5 px-3 rounded-lg border text-sm font-bold transition border-slate-300 bg-white text-slate-700';
+      });
+      document.getElementById('violationsBox').classList.toggle('hidden', val !== 'غير مستوفي');
+    }
+
+    function resetForm(keepEmp) {
+      const empId = keepEmp ? document.getElementById('empSelect').value : '';
+      document.getElementById('txForm').reset();
+      if (empId) document.getElementById('empSelect').value = empId;
+      setShift(state.defaultShift || 'الفترة الصباحية');
+      setMode('standard');
+      document.getElementById('actionInput').value = '';
+      document.getElementById('complianceInput').value = '';
+      document.getElementById('complianceSection').classList.add('hidden');
+      document.getElementById('violationsBox').classList.add('hidden');
+      document.getElementById('violationNotesInput').value = '';
+      document.getElementById('incompleteNotesInput').value = '';
+      document.getElementById('incompleteNotesWrapper').classList.add('hidden');
+      applyRuleUI({ isControlled: false, allowedActions: ALL_ACTIONS, lastIncompleteNote: null, message: '' });
+      document.getElementById('detectedTypeName').textContent = 'أدخل رقم المعاملة للتعرف التلقائي';
+      document.getElementById('detectedCodePill').classList.add('hidden');
+      updateBrokerSectionVisibility();
+      updateFileCounter();
+    }
+
+    // ==================== MANAGEMENT STATS & EXPORT ====================
+    function buildLocalStats(weekStartIso, monthFilter) {
+      const ws = new Date((weekStartIso || getSaturdayISO(new Date())) + 'T00:00:00');
+      const we = new Date(ws.getTime() + 6 * 86400000);
+      const monthsSet = new Set();
+      const actionCounts = { 'مدقق': 0, 'مفوض': 0, 'موثق': 0, 'نواقص': 0, 'انجزت': 0 };
+      const vioCounts = {};
+      const brokerStats = {};
+      const empMonthly = {};
+      const empWeekly = {};
+      let totalRecords = 0, totalFiles = 0, totalMorning = 0, totalNoon = 0, compOk = 0, compBad = 0;
+
+      state.employees.forEach(emp => {
+        empWeekly[emp.id] = { empId: emp.id, empName: emp.name, days: [0,0,0,0,0,0], total: 0, morning: 0, noon: 0, files: 0, violations: 0 };
+      });
+
+      state.entries.forEach(e => {
+        const dtStr = e.date || todayISO();
+        const ym = dtStr.slice(0, 7);
+        monthsSet.add(ym);
+        const dt = new Date(dtStr + 'T00:00:00');
+        if (!monthFilter || monthFilter === 'ALL' || ym === monthFilter) {
+          totalRecords++; totalFiles += Number(e.fileCount || 1);
+          if (e.shift === 'الفترة المسائية') totalNoon++; else totalMorning++;
+          if (actionCounts[e.action] !== undefined) actionCounts[e.action]++;
+          if (e.compliance === 'مستوفي') compOk++;
+          if (e.compliance === 'غير مستوفي') compBad++;
+          if (e.office) {
+            if (!brokerStats[e.office]) brokerStats[e.office] = { office: e.office, total: 0, compliant: 0, nonCompliant: 0 };
+            brokerStats[e.office].total++;
+            if (e.compliance === 'مستوفي') brokerStats[e.office].compliant++;
+            if (e.compliance === 'غير مستوفي') brokerStats[e.office].nonCompliant++;
+          }
+          if (e.violations) e.violations.split(/[،,]/).forEach(v => { const c = v.trim(); if (c) vioCounts[c] = (vioCounts[c] || 0) + 1; });
+          if (!empMonthly[e.empId]) empMonthly[e.empId] = { empId: e.empId, empName: e.empName, total: 0, morning: 0, noon: 0, audited: 0, signed: 0, documented: 0, incomplete: 0, files: 0 };
+          const em = empMonthly[e.empId];
+          em.total++; em.files += Number(e.fileCount || 1);
+          if (e.shift === 'الفترة المسائية') em.noon++; else em.morning++;
+          if (e.action === 'مدقق') em.audited++; if (e.action === 'مفوض') em.signed++;
+          if (e.action === 'موثق') em.documented++; if (e.action === 'نواقص') em.incomplete++;
+        }
+        if (dt >= ws && dt < we) {
+          if (!empWeekly[e.empId]) empWeekly[e.empId] = { empId: e.empId, empName: e.empName, days: [0,0,0,0,0,0], total: 0, morning: 0, noon: 0, files: 0, violations: 0 };
+          const ew = empWeekly[e.empId];
+          const dayIdx = Math.floor((dt - ws) / 86400000);
+          if (dayIdx >= 0 && dayIdx < 6) ew.days[dayIdx]++;
+          ew.total++; ew.files += Number(e.fileCount || 1);
+          if (e.shift === 'الفترة المسائية') ew.noon++; else ew.morning++;
+          if (e.compliance === 'غير مستوفي') ew.violations++;
+        }
+      });
+      const rate = (compOk + compBad) > 0 ? Math.round((compOk / (compOk + compBad)) * 100) : 100;
+      return {
+        months: [...monthsSet].sort().reverse(),
+        kpis: { totalRecords, totalFiles, totalMorning, totalNoon, complianceRate: rate },
+        actionCounts,
+        violationCounts: Object.entries(vioCounts).map(([violation, count]) => ({ violation, count })).sort((a,b) => b.count - a.count),
+        brokerStats: Object.values(brokerStats).sort((a,b) => b.total - a.total),
+        monthlyByEmp: Object.values(empMonthly).sort((a,b) => b.total - a.total),
+        weeklyByEmp: Object.values(empWeekly).sort((a,b) => b.total - a.total),
+        allEntries: state.entries
+      };
+    }
+
+    function paintManagementStats(stats, weekStartIso) {
+      state.lastMgmtData = stats;
+      if (Array.isArray(stats.pendingAlerts)) state.pendingAlerts = stats.pendingAlerts;
+      renderPendingAlerts();
+      const wsDate = new Date(weekStartIso + 'T00:00:00');
+      const weDate = new Date(wsDate.getTime() + 5 * 86400000);
+      document.getElementById('weekRangeLabel').textContent = `الفترة: من ${weekStartIso} إلى ${weDate.toISOString().slice(0, 10)}`;
+
+      const mSel = document.getElementById('monthFilterSelect');
+      const curM = mSel.value;
+      mSel.innerHTML = '<option value="ALL">جميع الأشهر (الإجمالي العام)</option>' +
+        (stats.months || []).map(m => `<option value="${m}">${m}</option>`).join('');
+      if ((stats.months || []).includes(curM)) mSel.value = curM;
+
+      document.getElementById('kpiTotalRecords').textContent = stats.kpis.totalRecords;
+      document.getElementById('kpiShiftSplit').textContent = `${stats.kpis.totalMorning} / ${stats.kpis.totalNoon}`;
+      document.getElementById('kpiTotalFiles').textContent = stats.kpis.totalFiles;
+      document.getElementById('kpiComplianceRate').textContent = stats.kpis.complianceRate + '%';
+
+      const actCtx = document.getElementById('actionsChart').getContext('2d');
+      if (state.charts.actions) state.charts.actions.destroy();
+      state.charts.actions = new Chart(actCtx, {
+        type: 'bar',
+        data: { labels: Object.keys(stats.actionCounts), datasets: [{ label: 'العدد', data: Object.values(stats.actionCounts), backgroundColor: ['#0f4c3a', '#1d7a5f', '#c59f59', '#dc2626', '#0ea5e9'], borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+      });
+
+      const vioCtx = document.getElementById('violationsChart').getContext('2d');
+      if (state.charts.violations) state.charts.violations.destroy();
+      const vLabels = stats.violationCounts.length ? stats.violationCounts.map(v => v.violation) : ['لا توجد مخالفات مسجلة'];
+      const vData = stats.violationCounts.length ? stats.violationCounts.map(v => v.count) : [0];
+      state.charts.violations = new Chart(vioCtx, {
+        type: 'bar',
+        data: { labels: vLabels, datasets: [{ label: 'التكرار', data: vData, backgroundColor: '#b91c1c', borderRadius: 6 }] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+      });
+
+      document.getElementById('monthlyEmpTableBody').innerHTML = stats.monthlyByEmp.length ? stats.monthlyByEmp.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-mono text-xs">${r.empId}</td><td class="px-3 py-2 font-semibold">${r.empName}</td>
+          <td class="px-3 py-2 font-bold text-emerald-900">${r.total}</td><td class="px-3 py-2">${r.morning}</td><td class="px-3 py-2">${r.noon}</td>
+          <td class="px-3 py-2">${r.audited}</td><td class="px-3 py-2">${r.signed}</td><td class="px-3 py-2">${r.documented}</td>
+          <td class="px-3 py-2 text-red-700 font-semibold">${r.incomplete}</td><td class="px-3 py-2 font-bold text-teal-800">${r.files}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="10" class="px-4 py-6 text-center text-slate-400">لا توجد سجلات بعد</td></tr>';
+
+      const bStats = stats.brokerStats || [];
+      document.getElementById('brokerStatsTableBody').innerHTML = bStats.length ? bStats.map(b => {
+        const pct = (b.compliant + b.nonCompliant) > 0 ? Math.round((b.compliant / (b.compliant + b.nonCompliant)) * 100) : 100;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 font-semibold">${b.office}</td>
+            <td class="px-3 py-2 font-bold">${b.total}</td>
+            <td class="px-3 py-2 text-emerald-700 font-semibold">${b.compliant}</td>
+            <td class="px-3 py-2 text-red-700 font-semibold">${b.nonCompliant}</td>
+            <td class="px-3 py-2 font-bold">${pct}%</td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="5" class="px-4 py-5 text-center text-slate-400">لا توجد تقييمات مكاتب مسجلة بعد</td></tr>';
+
+      document.getElementById('weeklyTableBody').innerHTML = stats.weeklyByEmp.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-semibold">${r.empName}</td>
+          ${r.days.map(d => `<td class="px-2 py-2 text-center">${d}</td>`).join('')}
+          <td class="px-3 py-2 font-bold text-emerald-900">${r.total}</td>
+          <td class="px-2 py-2 text-center">${r.morning}</td><td class="px-2 py-2 text-center">${r.noon}</td>
+          <td class="px-2 py-2 text-center font-bold text-teal-800">${r.files}</td>
+          <td class="px-2 py-2 text-center ${r.violations > 0 ? 'text-red-700 font-bold' : ''}">${r.violations}</td>
+        </tr>
+      `).join('');
+
+      renderMgmtLists();
+    }
+
+    async function renderManagementDashboard() {
+      const weekStartIso = document.getElementById('weekStartPicker').value || getSaturdayISO(new Date());
+      const monthFilter = document.getElementById('monthFilterSelect').value || 'ALL';
+      if (isApiConfigured()) {
+        try {
+          const res = await apiCall('getManagementDashboard', { password: state.enteredPwd, weekStart: weekStartIso, monthFilter });
+          if (res && res.ok) return paintManagementStats(res, weekStartIso);
+        } catch (e) {
+          showToast('تعذر جلب الإحصائيات من الخادم: ' + e.message, true);
+        }
+      }
+      paintManagementStats(buildLocalStats(weekStartIso, monthFilter), weekStartIso);
+    }
+
+    function getScopedReportBundle(scope) {
+      const weekStartIso = document.getElementById('weekStartPicker').value || getSaturdayISO(new Date());
+      const monthVal = document.getElementById('monthFilterSelect').value || 'ALL';
+      const base = state.lastMgmtData || buildLocalStats(weekStartIso, scope === 'overall' ? 'ALL' : monthVal);
+      const allEntries = base.allEntries || state.entries || [];
+
+      let title = '', periodLabel = '', filteredEntries = [];
+      if (scope === 'weekly') {
+        const ws = new Date(weekStartIso + 'T00:00:00');
+        const we = new Date(ws.getTime() + 6 * 86400000);
+        const endStr = new Date(ws.getTime() + 5 * 86400000).toISOString().slice(0, 10);
+        title = 'التقرير الأسبوعي لمتابعة أعمال السجل العقاري';
+        periodLabel = `الأسبوع: من ${weekStartIso} إلى ${endStr}`;
+        filteredEntries = allEntries.filter(e => {
+          const d = new Date((e.date || todayISO()) + 'T00:00:00');
+          return d >= ws && d < we;
+        });
+      } else if (scope === 'monthly') {
+        const targetM = monthVal === 'ALL' ? todayISO().slice(0, 7) : monthVal;
+        title = 'التقرير الشهري لإحصائيات السجل العقاري';
+        periodLabel = `الشهر: ${targetM}`;
+        filteredEntries = allEntries.filter(e => (e.date || '').startsWith(targetM));
+      } else {
+        title = 'التقرير الإجمالي الشامل لأعمال السجل العقاري';
+        periodLabel = `الإجمالي الكلي حتى تاريخ ${todayISO()}`;
+        filteredEntries = allEntries;
+      }
+
+      // Compute fresh summary strictly for the selected export scope
+      let totalFiles = 0, morning = 0, noon = 0, ok = 0, bad = 0;
+      const empMap = {}, brokerMap = {}, vioMap = {};
+      filteredEntries.forEach(e => {
+        totalFiles += Number(e.fileCount || 1);
+        if (e.shift === 'الفترة المسائية') noon++; else morning++;
+        if (e.compliance === 'مستوفي') ok++;
+        if (e.compliance === 'غير مستوفي') bad++;
+        if (!empMap[e.empId]) empMap[e.empId] = { empId: e.empId, empName: e.empName, total: 0, morning: 0, noon: 0, audited: 0, signed: 0, documented: 0, incomplete: 0, files: 0 };
+        const em = empMap[e.empId];
+        em.total++; em.files += Number(e.fileCount || 1);
+        if (e.shift === 'الفترة المسائية') em.noon++; else em.morning++;
+        if (e.action === 'مدقق') em.audited++; if (e.action === 'مفوض') em.signed++;
+        if (e.action === 'موثق') em.documented++; if (e.action === 'نواقص') em.incomplete++;
+        if (e.office) {
+          if (!brokerMap[e.office]) brokerMap[e.office] = { office: e.office, total: 0, compliant: 0, nonCompliant: 0 };
+          brokerMap[e.office].total++;
+          if (e.compliance === 'مستوفي') brokerMap[e.office].compliant++;
+          if (e.compliance === 'غير مستوفي') brokerMap[e.office].nonCompliant++;
+        }
+        if (e.violations) e.violations.split(/[،,]/).forEach(v => { const c = v.trim(); if (c) vioMap[c] = (vioMap[c] || 0) + 1; });
+      });
+
+      const rate = (ok + bad) > 0 ? Math.round((ok / (ok + bad)) * 100) : 100;
+      return {
+        scope, title, periodLabel,
+        kpis: { totalRecords: filteredEntries.length, totalFiles, morning, noon, compliant: ok, nonCompliant: bad, complianceRate: rate },
+        employees: Object.values(empMap).sort((a,b) => b.total - a.total),
+        brokers: Object.values(brokerMap).sort((a,b) => b.total - a.total),
+        violations: Object.entries(vioMap).map(([v, c]) => ({ violation: v, count: c })).sort((a,b) => b.count - a.count),
+        weeklyRows: base.weeklyByEmp || [],
+        entries: filteredEntries
+      };
+    }
+
+    function exportExcelReport() {
+      if (typeof XLSX === 'undefined') return showToast('مكتبة Excel غير متاحة حالياً.', true);
+      const scope = document.getElementById('exportScopeSelect').value;
+      const rep = getScopedReportBundle(scope);
+      const wb = XLSX.utils.book_new();
+
+      const summarySheet = XLSX.utils.aoa_to_sheet([
+        ['وزارة الإسكان والتخطيط العمراني — دائرة السجل العقاري'],
+        [rep.title],
+        [rep.periodLabel],
+        [],
+        ['المؤشر', 'القيمة'],
+        ['إجمالي السجلات', rep.kpis.totalRecords],
+        ['الفترة الصباحية', rep.kpis.morning],
+        ['الفترة المسائية', rep.kpis.noon],
+        ['إجمالي الملفات المنجزة', rep.kpis.totalFiles],
+        ['مكاتب مستوفية للمتطلبات', rep.kpis.compliant],
+        ['مكاتب غير مستوفية (مخالفات)', rep.kpis.nonCompliant],
+        ['نسبة التزام المكاتب %', rep.kpis.complianceRate + '%']
+      ]);
+      XLSX.utils.book_append_sheet(wb, summarySheet, 'الملخص_العام');
+
+      const empHeaders = ['الرقم الوظيفي', 'اسم الموظف', 'الإجمالي', 'صباحية', 'مسائية', 'مدقق', 'مفوض', 'موثق', 'نواقص', 'إجمالي الملفات'];
+      const empRows = rep.employees.map(r => [r.empId, r.empName, r.total, r.morning, r.noon, r.audited, r.signed, r.documented, r.incomplete, r.files]);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([empHeaders, ...empRows]), 'إحصائية_الموظفين');
+
+      const brokerHeaders = ['المكتب العقاري', 'الإجمالي', 'مستوفي', 'غير مستوفي', 'نسبة الالتزام %'];
+      const brokerRows = rep.brokers.map(b => [b.office, b.total, b.compliant, b.nonCompliant, ((b.compliant + b.nonCompliant) > 0 ? Math.round((b.compliant / (b.compliant + b.nonCompliant)) * 100) : 100) + '%']);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([brokerHeaders, ...brokerRows]), 'تقييم_المكاتب');
+
+      const detailHeaders = ['التاريخ', 'الرقم الوظيفي', 'اسم الموظف', 'رقم المعاملة', 'نوع المعاملة', 'الإجراء', 'الفترة', 'عدد الملفات', 'المكتب العقاري', 'الاستيفاء', 'المخالفات', 'الملاحظات'];
+      const detailRows = rep.entries.map(e => [e.date, e.empId, e.empName, e.txNumber, e.txType, e.action, e.shift, e.fileCount, e.office, e.compliance, e.violations, e.notes]);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([detailHeaders, ...detailRows]), 'سجل_المعاملات');
+
+      const fname = `MOHuP_Registry_${scope}_Report_${todayISO()}.xlsx`;
+      XLSX.writeFile(wb, fname);
+      showToast('تم تصدير ملف Excel بنجاح: ' + fname, false);
+    }
+
+    function exportPdfReport() {
+      const scope = document.getElementById('exportScopeSelect').value;
+      const rep = getScopedReportBundle(scope);
+      const area = document.getElementById('printReportArea');
+
+      const empRowsHtml = rep.employees.length ? rep.employees.map(r => `
+        <tr>
+          <td>${r.empId}</td><td>${r.empName}</td><td><strong>${r.total}</strong></td>
+          <td>${r.morning}</td><td>${r.noon}</td><td>${r.audited}</td><td>${r.signed}</td>
+          <td>${r.documented}</td><td>${r.incomplete}</td><td>${r.files}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="10" style="text-align:center;">لا توجد بيانات في هذه الفترة</td></tr>';
+
+      const brokerRowsHtml = rep.brokers.length ? rep.brokers.map(b => {
+        const pct = (b.compliant + b.nonCompliant) > 0 ? Math.round((b.compliant / (b.compliant + b.nonCompliant)) * 100) : 100;
+        return `<tr><td>${b.office}</td><td>${b.total}</td><td>${b.compliant}</td><td>${b.nonCompliant}</td><td>${pct}%</td></tr>`;
+      }).join('') : '<tr><td colspan="5" style="text-align:center;">لا توجد تقييمات مكاتب في هذه الفترة</td></tr>';
+
+      area.innerHTML = `
+        <div style="border-bottom:3px solid #0f4c3a;padding-bottom:10px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:12px;color:#0f4c3a;font-weight:bold;">سلطنة عُمان — وزارة الإسكان والتخطيط العمراني</div>
+            <h1 style="font-size:18px;font-weight:800;margin:4px 0;">${rep.title}</h1>
+            <div style="font-size:12px;color:#475569;">${rep.periodLabel}</div>
+          </div>
+          <div style="font-size:11px;color:#64748b;text-align:left;">تاريخ الإصدار: ${todayISO()}</div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px;">
+          <div class="print-kpi"><div style="font-size:11px;color:#64748b;">إجمالي السجلات</div><div style="font-size:18px;font-weight:800;color:#0f4c3a;">${rep.kpis.totalRecords}</div></div>
+          <div class="print-kpi"><div style="font-size:11px;color:#64748b;">صباحية / مسائية</div><div style="font-size:18px;font-weight:800;">${rep.kpis.morning} / ${rep.kpis.noon}</div></div>
+          <div class="print-kpi"><div style="font-size:11px;color:#64748b;">إجمالي الملفات</div><div style="font-size:18px;font-weight:800;color:#0f766e;">${rep.kpis.totalFiles}</div></div>
+          <div class="print-kpi"><div style="font-size:11px;color:#64748b;">التزام المكاتب</div><div style="font-size:18px;font-weight:800;color:#15803d;">${rep.kpis.complianceRate}%</div></div>
+        </div>
+
+        <h2 style="font-size:14px;font-weight:bold;color:#0f4c3a;margin:14px 0 6px;">أولاً: إحصائية أداء الموظفين</h2>
+        <table class="print-table">
+          <thead><tr><th>الرقم الوظيفي</th><th>اسم الموظف</th><th>الإجمالي</th><th>صباحية</th><th>مسائية</th><th>مدقق</th><th>مفوض</th><th>موثق</th><th>نواقص</th><th>الملفات</th></tr></thead>
+          <tbody>${empRowsHtml}</tbody>
+        </table>
+
+        <h2 style="font-size:14px;font-weight:bold;color:#0f4c3a;margin:18px 0 6px;">ثانياً: تقييم التزام المكاتب العقارية</h2>
+        <table class="print-table">
+          <thead><tr><th>المكتب العقاري</th><th>الإجمالي</th><th>مستوفي</th><th>غير مستوفي</th><th>نسبة الالتزام</th></tr></thead>
+          <tbody>${brokerRowsHtml}</tbody>
+        </table>
+
+        <div style="margin-top:28px;display:flex;justify-content:space-between;font-size:11px;color:#475569;border-top:1px solid #cbd5e1;padding-top:10px;">
+          <span>دائرة السجل العقاري — المديرية العامة للإسكان والتخطيط العمراني بمحافظة البريمي</span>
+          <span>اعتماد مدير الدائرة: _______________________</span>
+        </div>
+      `;
+      window.print();
+    }
+
+    // ==================== MANAGEMENT CRUD LISTS (WITH DELETE) ====================
+    function renderMgmtLists() {
+      const empQ = (document.getElementById('empSearchInput').value || '').trim().toLowerCase();
+      const filteredEmps = state.employees.filter(e => !empQ || e.name.toLowerCase().includes(empQ) || e.id.includes(empQ));
+      document.getElementById('empCountLabel').textContent = `${state.employees.length} موظف`;
+      document.getElementById('empMgmtTableBody').innerHTML = filteredEmps.map(e => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2 font-mono text-xs">${e.id}</td><td class="px-4 py-2 font-medium">${e.name}</td>
+          <td class="px-4 py-2"><span class="text-xs px-2 py-0.5 rounded-full ${e.status === 'نشط' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${e.status}</span></td>
+          <td class="px-4 py-2 flex items-center gap-3">
+            <button type="button" data-edit-emp="${e.id}" class="edit-emp-btn text-xs text-emerald-800 hover:underline font-bold">تعديل</button>
+            <button type="button" data-del-emp="${e.id}" class="del-emp-btn text-xs text-red-700 hover:underline font-bold">حذف</button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.querySelectorAll('.edit-emp-btn').forEach(btn => btn.addEventListener('click', () => {
+        const f = state.employees.find(x => x.id === btn.dataset.editEmp);
+        if (!f) return;
+        document.getElementById('mEmpId').value = f.id;
+        document.getElementById('mEmpName').value = f.name;
+        document.getElementById('mEmpStatus').value = f.status;
+      }));
+
+      document.querySelectorAll('.del-emp-btn').forEach(btn => btn.addEventListener('click', () => {
+        const empId = btn.dataset.delEmp;
+        const emp = state.employees.find(x => x.id === empId);
+        askConfirm(`هل تريد حذف الموظف "${emp ? emp.name : empId}" نهائياً؟`, async () => {
+          if (isApiConfigured()) {
+            const r = await apiCall('deleteEmployee', { password: state.enteredPwd, empId });
+            if (!r.ok) return showToast(r.error, true);
+          }
+          state.employees = state.employees.filter(x => x.id !== empId);
+          populateDropdowns(); renderMgmtLists();
+          showToast('تم حذف الموظف بنجاح.', false);
+        });
+      }));
+
+      const txQ = (document.getElementById('txSearchInput').value || '').trim().toLowerCase();
+      const filteredTx = state.transactionTypes.filter(t => !txQ || t.code.toLowerCase().includes(txQ) || t.name.toLowerCase().includes(txQ));
+      document.getElementById('txTypeCountLabel').textContent = `${state.transactionTypes.length} نوع`;
+      document.getElementById('txTypeMgmtTableBody').innerHTML = filteredTx.map(t => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2 font-mono text-xs font-bold text-emerald-900">${t.code}</td><td class="px-4 py-2">${t.name}</td>
+          <td class="px-4 py-2 flex items-center gap-3">
+            <button type="button" data-edit-tx="${t.code}" class="edit-tx-btn text-xs text-emerald-800 hover:underline font-bold">تعديل</button>
+            <button type="button" data-del-tx="${t.code}" class="del-tx-btn text-xs text-red-700 hover:underline font-bold">حذف</button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.querySelectorAll('.edit-tx-btn').forEach(btn => btn.addEventListener('click', () => {
+        const f = state.transactionTypes.find(x => x.code === btn.dataset.editTx);
+        if (!f) return;
+        document.getElementById('mTxCode').value = f.code;
+        document.getElementById('mTxName').value = f.name;
+      }));
+
+      document.querySelectorAll('.del-tx-btn').forEach(btn => btn.addEventListener('click', () => {
+        const code = btn.dataset.delTx;
+        askConfirm(`هل تريد حذف نوع المعاملة "${code}"؟`, async () => {
+          if (isApiConfigured()) {
+            const r = await apiCall('deleteTransactionType', { password: state.enteredPwd, code });
+            if (!r.ok) return showToast(r.error, true);
+          }
+          state.transactionTypes = state.transactionTypes.filter(x => x.code !== code);
+          renderMgmtLists();
+          showToast('تم حذف نوع المعاملة بنجاح.', false);
+        });
+      }));
+
+      document.getElementById('officeCountLabel').textContent = `${state.offices.length} مكتب`;
+      document.getElementById('officesChips').innerHTML = state.offices.map((o, i) => `
+        <span class="inline-flex items-center gap-1.5 text-xs bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg">
+          <span>${o}</span>
+          <button type="button" data-del-office="${i}" class="del-office-btn text-red-600 hover:text-red-800 font-bold leading-none">&times;</button>
+        </span>
+      `).join('');
+      document.querySelectorAll('.del-office-btn').forEach(btn => btn.addEventListener('click', () => {
+        const officeName = state.offices[Number(btn.dataset.delOffice)];
+        askConfirm(`هل تريد حذف المكتب العقاري "${officeName}"؟`, async () => {
+          if (isApiConfigured()) {
+            const r = await apiCall('deleteBrokerOffice', { password: state.enteredPwd, officeName });
+            if (!r.ok) return showToast(r.error, true);
+          }
+          state.offices = state.offices.filter(x => x !== officeName);
+          populateDropdowns(); renderMgmtLists();
+          showToast('تم حذف المكتب العقاري بنجاح.', false);
+        });
+      }));
+
+      renderPendingAlerts();
+      document.getElementById('violationCountLabel').textContent = `${state.violations.length} مخالفة`;
+      document.getElementById('violationsChips').innerHTML = state.violations.map((v, i) => `
+        <span class="inline-flex items-center gap-1.5 text-xs bg-red-50 border border-red-200 text-red-900 px-2.5 py-1 rounded-lg">
+          <span>${v}</span>
+          <button type="button" data-del-vio="${i}" class="del-vio-btn text-red-700 hover:text-red-950 font-bold leading-none">&times;</button>
+        </span>
+      `).join('');
+      document.querySelectorAll('.del-vio-btn').forEach(btn => btn.addEventListener('click', () => {
+        const violationName = state.violations[Number(btn.dataset.delVio)];
+        askConfirm(`هل تريد حذف المخالفة "${violationName}" من القائمة؟`, async () => {
+          if (isApiConfigured()) {
+            const r = await apiCall('deleteViolation', { password: state.enteredPwd, violationName });
+            if (!r.ok) return showToast(r.error, true);
+          }
+          state.violations = state.violations.filter(x => x !== violationName);
+          populateDropdowns(); renderMgmtLists();
+          showToast('تم حذف المخالفة بنجاح.', false);
+        });
+      }));
+    }
+
+    function renderPendingAlerts() {
+      const list = document.getElementById('pendingAlertsList');
+      const badge = document.getElementById('pendingAlertsBadge');
+      const countText = document.getElementById('pendingAlertsCountText');
+      const count = state.pendingAlerts.length;
+      if (badge) {
+        badge.textContent = count;
+        badge.classList.toggle('hidden', count === 0);
+      }
+      if (countText) countText.textContent = `${count} معلق`;
+      if (!list) return;
+      if (count === 0) {
+        list.innerHTML = '<div class="text-xs text-slate-400 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-center">لا توجد طلبات تعديل تنبيهات بانتظار الموافقة حالياً.</div>';
+        return;
+      }
+      list.innerHTML = state.pendingAlerts.map((req, idx) => `
+        <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full font-bold text-white ${req.priority === 'عاجل' ? 'bg-red-600' : (req.priority === 'مهم' ? 'bg-amber-600' : 'bg-emerald-700')}">${req.priority}</span>
+              <span class="font-bold text-slate-800">${req.author}</span>
+            </div>
+            <span class="text-[11px] text-slate-500">${req.date || ''}</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-900 font-medium leading-relaxed bg-white rounded-lg p-2.5 border border-amber-100">${req.text}</p>
+          <div class="flex items-center gap-2 pt-0.5">
+            <button type="button" data-approve-alert="${idx}" class="approve-alert-btn flex-1 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold py-1.5 px-3 rounded-lg transition">✅ موافقة ونشر</button>
+            <button type="button" data-reject-alert="${idx}" class="reject-alert-btn flex-1 bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-1.5 px-3 rounded-lg transition">❌ رفض</button>
+          </div>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('.approve-alert-btn').forEach(btn => btn.addEventListener('click', async () => {
+        const idx = Number(btn.dataset.approveAlert);
+        const item = state.pendingAlerts[idx];
+        if (!item) return;
+        if (isApiConfigured()) {
+          const r = await apiCall('reviewAlertRequest', { password: state.enteredPwd, rowIndex: item.rowIndex, decision: 'approve' });
+          if (!r.ok) return showToast(r.error || 'تعذر اعتماد التنبيه.', true);
+          state.activeAlert = r.activeAlert || { date: todayISO(), priority: item.priority, text: item.text, author: item.author };
+        } else {
+          state.activeAlert = { date: todayISO(), priority: item.priority, text: item.text, author: item.author };
+        }
+        state.pendingAlerts.splice(idx, 1);
+        renderAlert();
+        renderPendingAlerts();
+        showToast('تمت الموافقة على التعديل ونشره في شريط الموظفين.', false);
+      }));
+
+      list.querySelectorAll('.reject-alert-btn').forEach(btn => btn.addEventListener('click', async () => {
+        const idx = Number(btn.dataset.rejectAlert);
+        const item = state.pendingAlerts[idx];
+        if (!item) return;
+        if (isApiConfigured()) {
+          const r = await apiCall('reviewAlertRequest', { password: state.enteredPwd, rowIndex: item.rowIndex, decision: 'reject' });
+          if (!r.ok) return showToast(r.error || 'تعذر رفض الطلب.', true);
+        }
+        state.pendingAlerts.splice(idx, 1);
+        renderPendingAlerts();
+        showToast('تم رفض طلب تعديل التنبيه.', false);
+      }));
+    }
+
+    async function syncFromServer(showSuccessToast) {
+      if (!isApiConfigured()) {
+        document.getElementById('connBadge').textContent = 'وضع المعاينة المحلية (أضف رابط API للمزامنة)';
+        renderAlert(); populateDropdowns(); renderActionButtons(); renderRecentEntries(); setShift(state.defaultShift);
+        return;
+      }
+      document.getElementById('connBadge').textContent = 'جاري المزامنة...';
+      try {
+        const data = await apiCall('getInitialData', {});
+        if (!data || !data.ok) throw new Error((data && data.error) || 'استجابة غير صالحة');
+        if (data.employees) state.employees = data.employees;
+        if (data.transactionTypes) state.transactionTypes = data.transactionTypes;
+        if (data.offices) state.offices = data.offices;
+        if (data.violations) state.violations = data.violations;
+        if (data.activeAlert) state.activeAlert = data.activeAlert;
+        if (typeof data.pendingAlertsCount === 'number') {
+          const b = document.getElementById('pendingAlertsBadge');
+          if (b) { b.textContent = data.pendingAlertsCount; b.classList.toggle('hidden', data.pendingAlertsCount === 0); }
+        }
+        if (data.minFiles) state.minFiles = data.minFiles;
+        if (data.defaultShift) state.defaultShift = data.defaultShift;
+        if (data.recentEntries) state.entries = data.recentEntries;
+        document.getElementById('connBadge').textContent = '🟢 متزامن مع Google Sheets';
+        renderAlert(); populateDropdowns(); renderActionButtons(); renderRecentEntries(); setShift(state.defaultShift);
+        if (showSuccessToast) showToast('تمت مزامنة أحدث البيانات من Google Sheets.', false);
+      } catch (e) {
+        document.getElementById('connBadge').textContent = '⚠️ تعذر الاتصال بالخادم';
+        showToast('تعذر الاتصال بـ Google Sheets: ' + e.message, true);
+      }
+    }
+
+    function initEvents() {
+      document.getElementById('todayDateChip').textContent = 'تاريخ اليوم: ' + todayISO();
+      document.getElementById('weekStartPicker').value = getSaturdayISO(new Date());
+
+      document.getElementById('syncNowBtn').addEventListener('click', () => {
+        syncFromServer(true);
+        if (state.mgmtUnlocked) renderManagementDashboard();
+      });
+
+      document.getElementById('confirmCancelBtn').addEventListener('click', () => {
+        state.pendingConfirmFn = null;
+        document.getElementById('confirmModal').classList.add('hidden');
+      });
+      document.getElementById('confirmOkBtn').addEventListener('click', () => {
+        const fn = state.pendingConfirmFn;
+        state.pendingConfirmFn = null;
+        document.getElementById('confirmModal').classList.add('hidden');
+        if (typeof fn === 'function') fn();
+      });
+
+      document.querySelectorAll('.shift-btn').forEach(b => b.addEventListener('click', () => setShift(b.dataset.shift)));
+      document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+      document.querySelectorAll('.comp-btn').forEach(b => b.addEventListener('click', () => setCompliance(b.dataset.compliance)));
+      document.getElementById('txNumberInput').addEventListener('input', handleTxNumberChange);
+      document.getElementById('filesTextarea').addEventListener('input', updateFileCounter);
+      document.getElementById('resetBtn').addEventListener('click', () => resetForm(true));
+
+      document.getElementById('officeSelect').addEventListener('change', (ev) => {
+        const hasOffice = Boolean(ev.target.value);
+        document.getElementById('complianceSection').classList.toggle('hidden', !hasOffice);
+        if (!hasOffice) {
+          document.getElementById('complianceInput').value = '';
+          document.getElementById('violationsBox').classList.add('hidden');
+          document.getElementById('violationNotesInput').value = '';
+        }
+      });
+
+      document.getElementById('txForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const empId = document.getElementById('empSelect').value;
+        const mode = document.getElementById('modeInput').value;
+        const shift = document.getElementById('shiftInput').value || state.defaultShift;
+        const action = document.getElementById('actionInput').value;
+        const txNumber = document.getElementById('txNumberInput').value.trim();
+        const isRnOrPs = (mode === 'standard') && /^(RN|PS)/i.test(txNumber);
+        const office = isRnOrPs ? document.getElementById('officeSelect').value : '';
+        const compliance = (isRnOrPs && office) ? document.getElementById('complianceInput').value : '';
+        const violations = (isRnOrPs && office && compliance === 'غير مستوفي')
+          ? [...document.querySelectorAll('input[name="violationCheck"]:checked')].map(c => c.value) : [];
+        const violationNotes = (isRnOrPs && office && compliance === 'غير مستوفي')
+          ? document.getElementById('violationNotesInput').value.trim() : '';
+        const incompleteNotes = (isRnOrPs && action === 'نواقص')
+          ? document.getElementById('incompleteNotesInput').value.trim() : '';
+        const notes = document.getElementById('notesInput').value.trim();
+
+        if (!empId) return showToast('يرجى اختيار الموظف أولاً.', true);
+        if (!action) return showToast('يرجى اختيار الإجراء المتخذ.', true);
+
+        let filesList = [];
+        if (mode === 'office' || mode === 'initiative') {
+          filesList = parseFilesList();
+          if (filesList.length < state.minFiles) return showToast(`يجب إدخال ${state.minFiles} ملفات على الأقل (المدخل: ${filesList.length}).`, true);
+        } else {
+          if (!txNumber) return showToast('يرجى إدخال رقم المعاملة.', true);
+          if (state.currentRule.isControlled && !state.currentRule.allowedActions.includes(action)) return showToast(state.currentRule.message, true);
+        }
+        if (isRnOrPs && action === 'نواقص' && !incompleteNotes) {
+          return showToast('يرجى كتابة ملاحظات النواقص لهذه المعاملة.', true);
+        }
+        if (isRnOrPs && office) {
+          if (!compliance) return showToast('يرجى تحديد تقييم استيفاء المكتب للمتطلبات.', true);
+          if (compliance === 'غير مستوفي' && violations.length === 0) return showToast('يرجى تحديد مخالفة واحدة على الأقل.', true);
+        }
+
+        const payload = { empId, mode, txNumber, action, office, compliance, violations, violationNotes, incompleteNotes, shift, notes, filesList };
+        if (isApiConfigured()) {
+          const btn = document.getElementById('submitBtn');
+          btn.disabled = true; btn.textContent = 'جاري الحفظ والمزامنة...';
+          try {
+            const res = await apiCall('submitTransaction', { payload });
+            btn.disabled = false; btn.textContent = 'حفظ وتسجيل المعاملة';
+            if (!res.ok) return showToast(res.error || 'تعذر الحفظ.', true);
+            state.entries.unshift(res.entry);
+            renderRecentEntries(); resetForm(true);
+            showToast('تم حفظ ومزامنة المعاملة في Google Sheets بنجاح.', false);
+          } catch (e) {
+            btn.disabled = false; btn.textContent = 'حفظ وتسجيل المعاملة';
+            showToast('خطأ في الاتصال بالخادم: ' + e.message, true);
+          }
+        } else {
+          const emp = state.employees.find(e => e.id === empId);
+          let code = '', txType = '', storedTx = txNumber, fileCount = 1;
+          if (mode === 'office') { code = 'ا'; txType = 'اعمال مكتبية'; storedTx = `أعمال مكتبية (${filesList.length} ملف)`; fileCount = filesList.length; }
+          else if (mode === 'initiative') { code = 'م'; txType = 'مبادرة'; storedTx = `مبادرة (${filesList.length} ملف)`; fileCount = filesList.length; }
+          else {
+            code = (txNumber.match(/^([^-]+)/) || ['', ''])[1].trim().toUpperCase();
+            const f = state.transactionTypes.find(t => t.code.toUpperCase() === code);
+            txType = f ? f.name : code;
+          }
+          let mergedNotes = notes;
+          if (incompleteNotes) mergedNotes = mergedNotes ? `[ملاحظة نواقص]: ${incompleteNotes} | ${mergedNotes}` : `[ملاحظة نواقص]: ${incompleteNotes}`;
+          if (violationNotes) mergedNotes = mergedNotes ? `[ملاحظة مخالفة المكتب]: ${violationNotes} | ${mergedNotes}` : `[ملاحظة مخالفة المكتب]: ${violationNotes}`;
+          state.entries.unshift({
+            empId, empName: emp ? emp.name : empId, txCode: code, date: todayISO(),
+            txNumber: storedTx, txType, action, office, compliance,
+            violations: violations.join('، '), shift, fileCount, notes: mergedNotes
+          });
+          renderRecentEntries(); resetForm(true);
+          showToast('تم التسجيل محلياً (أضف رابط Apps Script في GAS_API_URL للمزامنة الحقيقية).', false);
+        }
+      });
+
+      document.getElementById('navEmpBtn').addEventListener('click', () => {
+        document.getElementById('employeeView').classList.remove('hidden');
+        document.getElementById('managementView').classList.add('hidden');
+      });
+
+      document.getElementById('navMgmtBtn').addEventListener('click', () => {
+        if (state.mgmtUnlocked) {
+          document.getElementById('employeeView').classList.add('hidden');
+          document.getElementById('managementView').classList.remove('hidden');
+          renderManagementDashboard();
+        } else {
+          document.getElementById('pwdError').classList.add('hidden');
+          document.getElementById('pwdInput').value = '';
+          document.getElementById('pwdModal').classList.remove('hidden');
+          document.getElementById('pwdInput').focus();
+        }
+      });
+
+      document.getElementById('closePwdModal').addEventListener('click', () => document.getElementById('pwdModal').classList.add('hidden'));
+
+      document.getElementById('pwdForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const pwd = document.getElementById('pwdInput').value.trim();
+        let ok = false;
+        if (isApiConfigured()) {
+          const btn = document.getElementById('pwdSubmitBtn');
+          btn.disabled = true; btn.textContent = 'جاري التحقق...';
+          try {
+            const r = await apiCall('verifyManagerPassword', { password: pwd });
+            ok = Boolean(r && r.ok);
+          } catch (e) {
+            document.getElementById('pwdError').textContent = 'تعذر الاتصال بالخادم.';
+            document.getElementById('pwdError').classList.remove('hidden');
+            btn.disabled = false; btn.textContent = 'دخول';
+            return;
+          }
+          btn.disabled = false; btn.textContent = 'دخول';
+        } else {
+          ok = (pwd === state.localPwd);
+        }
+        if (!ok) {
+          document.getElementById('pwdError').textContent = 'كلمة المرور غير صحيحة.';
+          document.getElementById('pwdError').classList.remove('hidden');
+          return;
+        }
+        state.mgmtUnlocked = true; state.enteredPwd = pwd;
+        document.getElementById('mgmtLockIcon').textContent = '🔓';
+        document.getElementById('pwdModal').classList.add('hidden');
+        document.getElementById('employeeView').classList.add('hidden');
+        document.getElementById('managementView').classList.remove('hidden');
+        renderManagementDashboard();
+        showToast('مرحباً بك في بوابة الإدارة.', false);
+      });
+
+      document.getElementById('lockMgmtBtn').addEventListener('click', () => {
+        state.mgmtUnlocked = false; state.enteredPwd = '';
+        document.getElementById('mgmtLockIcon').textContent = '🔒';
+        document.getElementById('managementView').classList.add('hidden');
+        document.getElementById('employeeView').classList.remove('hidden');
+        showToast('تم قفل بوابة الإدارة.', false);
+      });
+
+      document.querySelectorAll('.mtab-btn').forEach(btn => btn.addEventListener('click', () => {
+        document.querySelectorAll('.mtab-btn').forEach(b => b.className = 'mtab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition');
+        btn.className = 'mtab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold tab-btn-active transition';
+        document.querySelectorAll('.mtab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById('mtab-' + btn.dataset.mtab).classList.remove('hidden');
+        if (btn.dataset.mtab === 'monthly' || btn.dataset.mtab === 'weekly') renderManagementDashboard();
+      }));
+
+      document.getElementById('monthFilterSelect').addEventListener('change', renderManagementDashboard);
+      document.getElementById('weekStartPicker').addEventListener('change', renderManagementDashboard);
+      document.getElementById('empSearchInput').addEventListener('input', renderMgmtLists);
+      document.getElementById('txSearchInput').addEventListener('input', renderMgmtLists);
+
+      // Export buttons
+      document.getElementById('exportExcelBtn').addEventListener('click', exportExcelReport);
+      document.getElementById('exportPdfBtn').addEventListener('click', exportPdfReport);
+
+      // Management CRUD forms
+      document.getElementById('empMgmtForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const emp = { id: document.getElementById('mEmpId').value.trim(), name: document.getElementById('mEmpName').value.trim(), status: document.getElementById('mEmpStatus').value };
+        if (isApiConfigured()) {
+          const r = await apiCall('saveEmployee', { password: state.enteredPwd, emp });
+          if (!r.ok) return showToast(r.error, true);
+        }
+        const idx = state.employees.findIndex(x => x.id === emp.id);
+        if (idx >= 0) state.employees[idx] = emp; else state.employees.push(emp);
+        populateDropdowns(); renderMgmtLists(); ev.target.reset();
+        showToast('تم حفظ بيانات الموظف ومزامنتها.', false);
+      });
+
+      document.getElementById('txTypeMgmtForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const tx = { code: document.getElementById('mTxCode').value.trim(), name: document.getElementById('mTxName').value.trim() };
+        if (isApiConfigured()) {
+          const r = await apiCall('saveTransactionType', { password: state.enteredPwd, tx });
+          if (!r.ok) return showToast(r.error, true);
+        }
+        const idx = state.transactionTypes.findIndex(x => x.code.toUpperCase() === tx.code.toUpperCase());
+        if (idx >= 0) state.transactionTypes[idx] = tx; else state.transactionTypes.push(tx);
+        renderMgmtLists(); ev.target.reset();
+        showToast('تم حفظ نوع المعاملة ومزامنته.', false);
+      });
+
+      document.getElementById('addOfficeForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const officeName = document.getElementById('newOfficeInput').value.trim();
+        if (isApiConfigured()) {
+          const r = await apiCall('saveBrokerOffice', { password: state.enteredPwd, officeName });
+          if (!r.ok) return showToast(r.error, true);
+        }
+        if (!state.offices.includes(officeName)) state.offices.push(officeName);
+        populateDropdowns(); renderMgmtLists(); ev.target.reset();
+        showToast('تمت إضافة المكتب العقاري ومزامنته.', false);
+      });
+
+      document.getElementById('addViolationForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const violationName = document.getElementById('newViolationInput').value.trim();
+        if (isApiConfigured()) {
+          const r = await apiCall('saveViolation', { password: state.enteredPwd, violationName });
+          if (!r.ok) return showToast(r.error, true);
+        }
+        if (!state.violations.includes(violationName)) state.violations.push(violationName);
+        populateDropdowns(); renderMgmtLists(); ev.target.reset();
+        showToast('تمت إضافة المخالفة ومزامنتها.', false);
+      });
+
+      // Employee Notification Edit Request Modal events
+      document.getElementById('openEditAlertBtn').addEventListener('click', () => {
+        const selectedEmpId = document.getElementById('empSelect').value;
+        const emp = state.employees.find(e => e.id === selectedEmpId);
+        if (emp) document.getElementById('empAlertAuthor').value = emp.name;
+        document.getElementById('empAlertPriority').value = (state.activeAlert && state.activeAlert.priority) || 'عاجل';
+        document.getElementById('empAlertText').value = (state.activeAlert && state.activeAlert.text) || '';
+        document.getElementById('alertEditModal').classList.remove('hidden');
+      });
+      document.getElementById('closeAlertEditModal').addEventListener('click', () => document.getElementById('alertEditModal').classList.add('hidden'));
+      document.getElementById('cancelAlertEditBtn').addEventListener('click', () => document.getElementById('alertEditModal').classList.add('hidden'));
+      document.getElementById('empAlertEditForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const author = document.getElementById('empAlertAuthor').value.trim();
+        const priority = document.getElementById('empAlertPriority').value;
+        const text = document.getElementById('empAlertText').value.trim();
+        if (!author || !text) return showToast('يرجى اختيار اسم الموظف وكتابة نص التنبيه.', true);
+
+        const btn = document.getElementById('submitAlertEditBtn');
+        btn.disabled = true; btn.textContent = 'جاري الإرسال...';
+        try {
+          if (isApiConfigured()) {
+            const r = await apiCall('submitAlertEditRequest', { alertObj: { author, priority, text } });
+            if (!r.ok) {
+              btn.disabled = false; btn.textContent = 'إرسال لموافقة الإدارة';
+              return showToast(r.error || 'تعذر إرسال الطلب.', true);
+            }
+            if (r.pendingRequest) state.pendingAlerts.unshift(r.pendingRequest);
+          } else {
+            state.pendingAlerts.unshift({
+              rowIndex: Date.now(),
+              date: todayISO(),
+              author,
+              priority,
+              text,
+              status: 'بانتظار الموافقة'
+            });
+          }
+          renderPendingAlerts();
+          document.getElementById('alertEditModal').classList.add('hidden');
+          showToast('تم إرسال تعديل التنبيه بنجاح وهو الآن بانتظار موافقة الإدارة.', false);
+        } catch (e) {
+          showToast('تعذر الاتصال بالخادم: ' + e.message, true);
+        } finally {
+          btn.disabled = false; btn.textContent = 'إرسال لموافقة الإدارة';
+        }
+      });
+
+      document.getElementById('addAlertForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const alertObj = { priority: document.getElementById('newAlertPriority').value, text: document.getElementById('newAlertText').value.trim(), date: todayISO() };
+        if (isApiConfigured()) {
+          const r = await apiCall('saveAlert', { password: state.enteredPwd, alertObj });
+          if (!r.ok) return showToast(r.error, true);
+        }
+        state.activeAlert = alertObj; renderAlert(); ev.target.reset();
+        showToast('تم نشر التنبيه العاجل ومزامنته.', false);
+      });
+
+      document.getElementById('changePwdForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const newPassword = document.getElementById('newPwdInput').value.trim();
+        const confirmPassword = document.getElementById('confirmPwdInput').value.trim();
+        if (newPassword !== confirmPassword) return showToast('كلمتا المرور غير متطابقتين.', true);
+        if (isApiConfigured()) {
+          const r = await apiCall('updateManagerPassword', { password: state.enteredPwd, newPassword });
+          if (!r.ok) return showToast(r.error, true);
+        } else {
+          state.localPwd = newPassword;
+        }
+        state.enteredPwd = newPassword; ev.target.reset();
+        showToast('تم تحديث كلمة مرور بوابة الإدارة بنجاح.', false);
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initEvents();
+      syncFromServer(false);
+    });
+  </script>
+</body>
+</html>
