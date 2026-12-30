@@ -46,7 +46,7 @@
     #printReportArea { display: none; }
     @media print {
       body { background: #ffffff !important; color: #000000 !important; }
-      header, #alertBanner, main, footer, #pwdModal, #confirmModal, #alertEditModal, #toastBox { display: none !important; }
+      header, #alertBanner, main, footer, #pwdModal, #confirmModal, #alertEditModal, #saveResultModal, #toastBox { display: none !important; }
       #printReportArea { display: block !important; padding: 0; margin: 0; }
       .print-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 10px; }
       .print-table th, .print-table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: right; }
@@ -138,7 +138,7 @@
             <div>
               <label class="block text-sm font-semibold text-slate-700 mb-1.5">تصنيف العمل</label>
               <div class="grid grid-cols-3 gap-2">
-                <button type="button" data-mode="standard" class="mode-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition border-emerald-700 bg-emerald-50 text-emerald-900">معاملة (RN / PS / MOH)</button>
+                <button type="button" data-mode="standard" class="mode-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition border-emerald-700 bg-emerald-50 text-emerald-900">معاملة (RN / PS / OV / MOH)</button>
                 <button type="button" data-mode="office" class="mode-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition border-slate-200 bg-white text-slate-600 hover:bg-slate-50">أعمال مكتبية (≥10 ملفات)</button>
                 <button type="button" data-mode="initiative" class="mode-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition border-slate-200 bg-white text-slate-600 hover:bg-slate-50">مبادرة (≥10 ملفات)</button>
               </div>
@@ -150,7 +150,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label for="txNumberInput" class="block text-sm font-semibold text-slate-700 mb-1.5">رقم المعاملة <span class="text-red-500">*</span></label>
-                  <input id="txNumberInput" type="text" dir="ltr" placeholder="مثال: RN13C-4100255 أو PS08A-3900112" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-left font-mono focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                  <input id="txNumberInput" type="text" dir="ltr" placeholder="مثال: RN13C-4100255 أو PS08A-3900112 أو OV01A-100200" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-left font-mono focus:outline-none focus:ring-2 focus:ring-emerald-700">
                 </div>
                 <div>
                   <label class="block text-sm font-semibold text-slate-700 mb-1.5">رمز ونوع المعاملة (تلقائي)</label>
@@ -194,7 +194,7 @@
             <!-- Incomplete (نواقص) Notes Box (ONLY visible for RN / PS when action === 'نواقص') -->
             <div id="incompleteNotesWrapper" class="hidden bg-red-50/70 border border-red-300 rounded-xl p-4 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <label for="incompleteNotesInput" class="block text-sm font-bold text-red-900">ملاحظات النواقص (RN / PS) <span class="text-red-600">*</span></label>
+                <label for="incompleteNotesInput" class="block text-sm font-bold text-red-900">ملاحظات النواقص (RN / PS / OV) <span class="text-red-600">*</span></label>
                 <span class="text-[11px] font-bold bg-red-100 text-red-800 px-2 py-0.5 rounded-full">تظهر كتنبيه أحمر عند إعادة الإدخال</span>
               </div>
               <textarea id="incompleteNotesInput" rows="2" placeholder="اكتب تفاصيل النواقص المطلوبة بدقة لتظهر للموظف كتنبيه أحمر عند إعادة إدخال هذه المعاملة..." class="w-full rounded-xl border border-red-300 bg-white px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-red-500"></textarea>
@@ -203,14 +203,18 @@
             <!-- Broker Office & Compliance (ONLY visible when transaction starts with RN or PS) -->
             <div id="brokerOfficeWrapper" class="hidden space-y-3 pt-3 border-t border-emerald-200 bg-emerald-50/40 rounded-xl p-4">
               <div class="flex items-center justify-between">
-                <label for="officeSelect" class="block text-sm font-bold text-emerald-950">بيانات وتقييم المكتب العقاري (لمعاملات RN و PS)</label>
-                <span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">RN / PS</span>
+                <label for="officeSelect" class="block text-sm font-bold text-emerald-950">بيانات وتقييم المكتب العقاري (لمعاملات RN و PS و OV)</label>
+                <span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">RN / PS / OV</span>
               </div>
               <select id="officeSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 bg-white"></select>
 
               <div id="complianceSection" class="hidden space-y-3 bg-white border border-slate-200 rounded-xl p-4">
                 <label class="block text-sm font-bold text-slate-800">تقييم التزام المكتب العقاري بالمتطلبات <span class="text-red-500">*</span></label>
-                <div class="grid grid-cols-2 gap-2">
+                <div id="autoCompliantBadge" class="hidden rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs sm:text-sm text-emerald-900 font-bold flex items-center justify-between gap-2">
+                  <span>✅ مستوفي للمتطلبات تلقائياً</span>
+                  <span class="text-[11px] font-medium text-emerald-700">(يظهر خيار «غير مستوفي» عند اختيار «نواقص» فقط)</span>
+                </div>
+                <div id="complianceChoiceGrid" class="grid grid-cols-2 gap-2">
                   <button type="button" data-compliance="مستوفي" class="comp-btn py-2.5 px-3 rounded-lg border text-sm font-bold transition border-slate-300 bg-white text-slate-700">✅ مستوفي للمتطلبات</button>
                   <button type="button" data-compliance="غير مستوفي" class="comp-btn py-2.5 px-3 rounded-lg border text-sm font-bold transition border-slate-300 bg-white text-slate-700">⚠️ غير مستوفي (مخالفة)</button>
                 </div>
@@ -250,9 +254,9 @@
               ضوابط وقواعد التسجيل المعتمدة
             </h3>
             <ul class="text-xs text-slate-600 space-y-2 leading-relaxed list-disc pr-4">
-              <li><strong class="text-slate-800">معاملات RN / PS / MOH:</strong> إذا سُجلت كـ <strong>مدقق</strong> لا يمكن تكرارها كـ مدقق؛ المسموح فقط <strong>مفوض</strong> أو <strong>موثق</strong> أو <strong>نواقص</strong>.</li>
-              <li><strong class="text-slate-800">حالة النواقص وملاحظاتها:</strong> عند تسجيل معاملة <strong>RN / PS</strong> كـ <strong>نواقص</strong> يظهر مربع ملاحظات النواقص، وتظهر آخر ملاحظة نواقص تلقائياً كـ <strong class="text-red-700">تنبيه أحمر</strong> عند إعادة إدخال نفس المعاملة.</li>
-              <li><strong class="text-slate-800">تقييم المكاتب العقارية (RN و PS فقط):</strong> يظهر اختيار المكتب وتقييم الاستيفاء وقائمة المخالفات وملاحظاتها تلقائياً عند إدخال معاملة تبدأ بـ <strong>RN</strong> أو <strong>PS</strong>.</li>
+              <li><strong class="text-slate-800">معاملات RN / PS / OV / MOH:</strong> يمكن اختيار <strong>مدقق ومفوض</strong> معاً لمعاملات <strong>RN / PS / OV</strong>. وإذا سُجلت كـ <strong>مدقق</strong> لا تُكرر؛ المسموح <strong>مفوض</strong> أو <strong>موثق</strong> أو <strong>نواقص</strong>.</li>
+              <li><strong class="text-slate-800">حالة النواقص وملاحظاتها:</strong> عند تسجيل معاملة <strong>RN / PS / OV</strong> كـ <strong>نواقص</strong> يظهر مربع ملاحظات النواقص، وتظهر آخر ملاحظة نواقص تلقائياً كـ <strong class="text-red-700">تنبيه أحمر</strong> عند إعادة إدخال المعاملة.</li>
+              <li><strong class="text-slate-800">تقييم المكاتب العقارية (RN / PS / OV):</strong> تُعتبر المعاملة <strong>مستوفية تلقائياً</strong> في جميع الإجراءات، ويظهر خيار <strong>غير مستوفي</strong> وقائمة المخالفات فقط عند اختيار إجراء <strong>نواقص</strong>.</li>
               <li><strong class="text-slate-800">الأعمال المكتبية والمبادرات:</strong> يُشترط إدخال <strong>10 ملفات كحد أدنى</strong> في كل سجل.</li>
               <li><strong class="text-slate-800">الفترة الافتراضية:</strong> الصباحية تلقائياً ما لم يغيّرها الموظف للمسائية.</li>
             </ul>
@@ -562,13 +566,22 @@
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-          <h3 class="text-sm font-bold text-emerald-950">تغيير كلمة مرور بوابة الإدارة</h3>
-          <form id="changePwdForm" class="space-y-3">
-            <input id="newPwdInput" type="password" required minlength="4" placeholder="كلمة المرور الجديدة (4 أحرف على الأقل)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-            <input id="confirmPwdInput" type="password" required minlength="4" placeholder="تأكيد كلمة المرور الجديدة" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-            <button type="submit" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl text-sm font-bold">تحديث كلمة المرور</button>
-          </form>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div class="space-y-3">
+            <h3 class="text-sm font-bold text-emerald-950">تغيير كلمة مرور بوابة الإدارة</h3>
+            <form id="changePwdForm" class="space-y-2.5">
+              <input id="newPwdInput" type="password" required minlength="4" placeholder="كلمة المرور الجديدة (4 أحرف على الأقل)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+              <input id="confirmPwdInput" type="password" required minlength="4" placeholder="تأكيد كلمة المرور الجديدة" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+              <button type="submit" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl text-sm font-bold">تحديث كلمة المرور</button>
+            </form>
+          </div>
+          <div class="pt-3 border-t border-slate-200 space-y-2.5">
+            <h4 class="text-xs font-bold text-emerald-950">رقم هاتف الإدارة للمساعدة (يظهر للموظف عند تعذر الحفظ)</h4>
+            <form id="managerPhoneForm" class="flex gap-2">
+              <input id="managerPhoneInput" type="tel" dir="ltr" placeholder="مثال: +9689XXXXXXX" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm text-left font-mono">
+              <button type="submit" class="bg-emerald-800 hover:bg-emerald-900 text-white px-4 py-2 rounded-xl text-sm font-bold">حفظ الرقم</button>
+            </form>
+          </div>
         </div>
       </div>
     </section>
@@ -638,14 +651,39 @@
     </div>
   </div>
 
+  <!-- Save Confirmation / Error Pop-Up Modal -->
+  <div id="saveResultModal" class="hidden fixed inset-0 bg-slate-900/65 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+      <div id="saveModalHeader" class="px-6 py-4 flex items-center gap-3 bg-emerald-800 text-white">
+        <span id="saveModalIcon" class="text-2xl leading-none">✅</span>
+        <h3 id="saveModalTitle" class="text-base font-bold">تم حفظ السجل بنجاح</h3>
+      </div>
+      <div class="p-6 space-y-4">
+        <p id="saveModalMessage" class="text-sm text-slate-700 leading-relaxed"></p>
+        <div id="saveModalDetails" class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-700 space-y-1.5"></div>
+        <div id="managerHelpBox" class="hidden rounded-xl bg-amber-50 border border-amber-300 p-3.5 text-xs text-amber-950 space-y-1">
+          <p class="font-bold">📞 التواصل مع الإدارة للمساعدة:</p>
+          <p id="managerHelpText" class="leading-relaxed"></p>
+        </div>
+        <div id="saveModalSuccessActions" class="flex justify-end">
+          <button id="closeSaveModalSuccessBtn" type="button" class="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition">حسناً — متابعة التسجيل</button>
+        </div>
+        <div id="saveModalErrorActions" class="hidden space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button id="retrySaveBtn" type="button" class="bg-emerald-800 hover:bg-emerald-900 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition">🔄 إعادة المحاولة</button>
+            <button id="callManagerBtn" type="button" class="bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition">📞 طلب مساعدة الإدارة</button>
+          </div>
+          <button id="closeSaveModalErrorBtn" type="button" class="w-full py-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 text-xs font-bold transition">إغلاق ومراجعة البيانات</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toastBox" class="hidden fixed bottom-5 left-5 z-50 max-w-md rounded-xl shadow-lg px-4 py-3 text-sm font-semibold text-white toast-enter"></div>
 
-    <footer class="border-t border-slate-200 bg-white mt-auto py-3 px-4">
-    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
-      <span>وزارة الإسكان والتخطيط العمراني — دائرة السجل العقاري بمحافظة البريمي © 2026/2027</span>
-      <img src="creator-logo.png" alt="Creator Logo" class="h-9 w-auto object-contain select-none opacity-90 hover:opacity-100 transition" loading="lazy">
-    </div>
+  <footer class="text-center text-xs text-slate-400 py-4 border-t border-slate-200 bg-white mt-auto">
+    وزارة الإسكان والتخطيط العمراني — دائرة السجل العقاري بمحافظة البريمي © 2026/2027
   </footer>
 
   <script>
@@ -669,7 +707,8 @@
       return await res.json();
     }
 
-    const ALL_ACTIONS = ['مدقق', 'مفوض', 'موثق', 'نواقص', 'انجزت'];
+    const BASE_ACTIONS = ['مدقق', 'مفوض', 'موثق', 'نواقص', 'انجزت'];
+    const ALL_ACTIONS = ['مدقق', 'مفوض', 'مدقق ومفوض', 'موثق', 'نواقص', 'انجزت'];
 
     const state = {
       employees: [
@@ -721,6 +760,7 @@
         { code: 'RN01F', name: 'خدمه تصحيح بيانات السجل العقاري' },
         { code: 'RN09A', name: 'تسجيل وقف' },
         { code: 'MOH', name: 'تسجيل بلاغ على منصة أملاك' },
+        { code: 'OV', name: 'معاملات OV' },
         { code: 'م', name: 'مبادرة' },
         { code: 'ا', name: 'اعمال مكتبية' },
         { code: 'PS07A', name: 'اعتماد تقسيم المباني الى شقق و طبقات' },
@@ -774,6 +814,8 @@
       pendingAlerts: [],
       minFiles: 10,
       defaultShift: 'الفترة الصباحية',
+      managerPhone: '',
+      lastSubmitPayload: null,
       entries: [],
       lastMgmtData: null,
       mgmtUnlocked: false,
@@ -861,32 +903,74 @@
     function renderActionButtons() {
       const group = document.getElementById('actionButtonsGroup');
       const currentVal = document.getElementById('actionInput').value;
-      const allowed = state.currentRule.allowedActions || ALL_ACTIONS;
-      group.innerHTML = ALL_ACTIONS.map(act => {
+      const mode = document.getElementById('modeInput').value;
+      const txVal = document.getElementById('txNumberInput').value.trim();
+      const isRnPsOv = (mode === 'standard') && /^(RN|PS|OV)/i.test(txVal);
+      const visibleActions = isRnPsOv ? ALL_ACTIONS : BASE_ACTIONS;
+      const allowed = state.currentRule.allowedActions || visibleActions;
+      group.innerHTML = visibleActions.map(act => {
         const isAllowed = allowed.includes(act);
         const isSelected = currentVal === act && isAllowed;
         let cls = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition ';
         if (!isAllowed) cls += 'bg-slate-100 text-slate-400 border-slate-200 action-chip-disabled';
         else if (isSelected) cls += 'bg-emerald-800 text-white border-emerald-800 shadow-sm';
+        else if (act === 'مدقق ومفوض') cls += 'bg-amber-50 text-amber-950 border-amber-300 hover:border-amber-600 hover:bg-amber-100';
         else cls += 'bg-white text-slate-700 border-slate-300 hover:border-emerald-600 hover:bg-emerald-50';
         return `<button type="button" data-action="${act}" ${isAllowed ? '' : 'disabled'} class="action-btn ${cls}">${act}</button>`;
       }).join('');
-      if (currentVal && !allowed.includes(currentVal)) document.getElementById('actionInput').value = '';
+      if (currentVal && (!visibleActions.includes(currentVal) || !allowed.includes(currentVal))) {
+        document.getElementById('actionInput').value = '';
+      }
       group.querySelectorAll('.action-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           document.getElementById('actionInput').value = btn.dataset.action;
           renderActionButtons();
           updateIncompleteNotesVisibility();
+          updateComplianceModeUI();
         });
       });
       updateIncompleteNotesVisibility();
+      updateComplianceModeUI();
+    }
+
+    function updateComplianceModeUI() {
+      const mode = document.getElementById('modeInput').value;
+      const txVal = document.getElementById('txNumberInput').value.trim();
+      const actionVal = document.getElementById('actionInput').value;
+      const officeVal = document.getElementById('officeSelect').value;
+      const isRnPsOv = (mode === 'standard') && /^(RN|PS|OV)/i.test(txVal);
+      const sec = document.getElementById('complianceSection');
+      const autoBadge = document.getElementById('autoCompliantBadge');
+      const choiceGrid = document.getElementById('complianceChoiceGrid');
+      if (!sec) return;
+      if (!isRnPsOv || !officeVal) {
+        sec.classList.add('hidden');
+        document.getElementById('complianceInput').value = '';
+        document.getElementById('violationsBox').classList.add('hidden');
+        document.getElementById('violationNotesInput').value = '';
+        return;
+      }
+      sec.classList.remove('hidden');
+      if (actionVal === 'نواقص') {
+        autoBadge.classList.add('hidden');
+        choiceGrid.classList.remove('hidden');
+        const cur = document.getElementById('complianceInput').value;
+        setCompliance(cur || 'غير مستوفي');
+      } else {
+        autoBadge.classList.remove('hidden');
+        choiceGrid.classList.add('hidden');
+        document.getElementById('complianceInput').value = 'مستوفي';
+        document.getElementById('violationsBox').classList.add('hidden');
+        document.getElementById('violationNotesInput').value = '';
+        document.querySelectorAll('input[name="violationCheck"]').forEach(c => { c.checked = false; });
+      }
     }
 
     function updateIncompleteNotesVisibility() {
       const mode = document.getElementById('modeInput').value;
       const txVal = document.getElementById('txNumberInput').value.trim();
       const actionVal = document.getElementById('actionInput').value;
-      const showInc = (mode === 'standard') && /^(RN|PS)/i.test(txVal) && (actionVal === 'نواقص');
+      const showInc = (mode === 'standard') && /^(RN|PS|OV)/i.test(txVal) && (actionVal === 'نواقص');
       const wrap = document.getElementById('incompleteNotesWrapper');
       if (!wrap) return;
       wrap.classList.toggle('hidden', !showInc);
@@ -898,7 +982,7 @@
     function updateBrokerSectionVisibility() {
       const mode = document.getElementById('modeInput').value;
       const txVal = document.getElementById('txNumberInput').value.trim();
-      const showBroker = (mode === 'standard') && /^(RN|PS)/i.test(txVal);
+      const showBroker = (mode === 'standard') && /^(RN|PS|OV)/i.test(txVal);
       const wrap = document.getElementById('brokerOfficeWrapper');
       wrap.classList.toggle('hidden', !showBroker);
       if (!showBroker) {
@@ -909,17 +993,19 @@
         document.getElementById('violationNotesInput').value = '';
       }
       updateIncompleteNotesVisibility();
+      updateComplianceModeUI();
     }
 
     function evaluateLocalRule(txNumber) {
       const norm = String(txNumber || '').trim().toUpperCase().replace(/\s+/g, '');
-      const isControlled = /^(RN|PS|MOH)/i.test(norm);
-      if (!norm || !isControlled) return { isControlled: false, allowedActions: ALL_ACTIONS, history: [], lastIncompleteNote: null, message: '' };
+      const isRnPsOv = /^(RN|PS|OV)/i.test(norm);
+      const isControlled = /^(RN|PS|OV|MOH)/i.test(norm);
+      if (!norm || !isControlled) return { isControlled: false, allowedActions: BASE_ACTIONS, history: [], lastIncompleteNote: null, message: '' };
       const history = state.entries.filter(e => String(e.txNumber || '').trim().toUpperCase().replace(/\s+/g, '') === norm);
-      if (history.length === 0) return { isControlled: true, allowedActions: ALL_ACTIONS, history: [], lastIncompleteNote: null, message: 'معاملة جديدة غير مسجلة مسبقاً — يمكنك اختيار الإجراء المناسب.' };
+      if (history.length === 0) return { isControlled: true, allowedActions: isRnPsOv ? ALL_ACTIONS : BASE_ACTIONS, history: [], lastIncompleteNote: null, message: 'معاملة جديدة غير مسجلة مسبقاً — يمكنك اختيار الإجراء المناسب.' };
 
       let lastIncompleteNote = null;
-      if (/^(RN|PS)/i.test(norm)) {
+      if (isRnPsOv) {
         const lastInc = history.find(e => e.action === 'نواقص');
         if (lastInc && lastInc.notes) {
           const m = String(lastInc.notes).match(/\[ملاحظة نواقص\]:\s*([^|]+)/);
@@ -930,8 +1016,8 @@
 
       const last = history[0];
       if (last.action === 'مدقق') return { isControlled: true, allowedActions: ['مفوض', 'موثق', 'نواقص'], history, lastIncompleteNote, message: `مسجلة مسبقاً كـ (مدقق) بتاريخ ${last.date} — المسموح فقط: مفوض، موثق، أو نواقص.` };
-      if (last.action === 'نواقص') return { isControlled: true, allowedActions: ['مدقق', 'مفوض', 'نواقص'], history, lastIncompleteNote, message: `آخر إجراء مسجل هو (نواقص) بتاريخ ${last.date} — المسموح الآن: مدقق، مفوض، أو نواقص.` };
-      if (last.action === 'مفوض') return { isControlled: true, allowedActions: ['موثق', 'نواقص'], history, lastIncompleteNote, message: `مسجلة مسبقاً كـ (مفوض) بتاريخ ${last.date} — المسموح الآن: موثق أو نواقص.` };
+      if (last.action === 'نواقص') return { isControlled: true, allowedActions: isRnPsOv ? ['مدقق', 'مفوض', 'مدقق ومفوض', 'نواقص'] : ['مدقق', 'مفوض', 'نواقص'], history, lastIncompleteNote, message: isRnPsOv ? `آخر إجراء مسجل هو (نواقص) بتاريخ ${last.date} — المسموح الآن: مدقق، مفوض، مدقق ومفوض، أو نواقص.` : `آخر إجراء مسجل هو (نواقص) بتاريخ ${last.date} — المسموح الآن: مدقق، مفوض، أو نواقص.` };
+      if (last.action === 'مفوض' || last.action === 'مدقق ومفوض') return { isControlled: true, allowedActions: ['موثق', 'نواقص'], history, lastIncompleteNote, message: `مسجلة مسبقاً كـ (${last.action}) بتاريخ ${last.date} — المسموح الآن: موثق أو نواقص.` };
       return { isControlled: true, allowedActions: [], history, lastIncompleteNote, message: `تم إغلاق هذه المعاملة مسبقاً بإجراء (${last.action}).` };
     }
 
@@ -973,12 +1059,13 @@
         return applyRuleUI({ isControlled: false, allowedActions: ALL_ACTIONS, message: '' });
       }
       const code = val.startsWith('9') ? 'م' : ((val.match(/^([^-]+)/) || ['', ''])[1].trim().toUpperCase());
-      const found = state.transactionTypes.find(t => t.code.toUpperCase() === code.toUpperCase());
+      let found = state.transactionTypes.find(t => t.code.toUpperCase() === code.toUpperCase());
+      if (!found && /^OV/i.test(code)) found = state.transactionTypes.find(t => t.code.toUpperCase() === 'OV') || { code: 'OV', name: 'معاملات OV' };
       codeEl.textContent = code || '—';
       codeEl.classList.remove('hidden');
       nameEl.textContent = found ? found.name : 'رمز غير معرف في القائمة';
 
-      if (isApiConfigured() && /^(RN|PS|MOH)/i.test(val)) {
+      if (isApiConfigured() && /^(RN|PS|OV|MOH)/i.test(val)) {
         clearTimeout(window._ruleTimer);
         window._ruleTimer = setTimeout(async () => {
           try {
@@ -1087,7 +1174,7 @@
       const ws = new Date((weekStartIso || getSaturdayISO(new Date())) + 'T00:00:00');
       const we = new Date(ws.getTime() + 6 * 86400000);
       const monthsSet = new Set();
-      const actionCounts = { 'مدقق': 0, 'مفوض': 0, 'موثق': 0, 'نواقص': 0, 'انجزت': 0 };
+      const actionCounts = { 'مدقق': 0, 'مفوض': 0, 'مدقق ومفوض': 0, 'موثق': 0, 'نواقص': 0, 'انجزت': 0 };
       const vioCounts = {};
       const brokerStats = {};
       const empMonthly = {};
@@ -1120,7 +1207,7 @@
           const em = empMonthly[e.empId];
           em.total++; em.files += Number(e.fileCount || 1);
           if (e.shift === 'الفترة المسائية') em.noon++; else em.morning++;
-          if (e.action === 'مدقق') em.audited++; if (e.action === 'مفوض') em.signed++;
+          if (e.action === 'مدقق') em.audited++; if (e.action === 'مفوض') em.signed++; if (e.action === 'مدقق ومفوض') { em.audited++; em.signed++; } if (e.action === 'مدقق ومفوض') { em.audited++; em.signed++; }
           if (e.action === 'موثق') em.documented++; if (e.action === 'نواقص') em.incomplete++;
         }
         if (dt >= ws && dt < we) {
@@ -1169,7 +1256,7 @@
       if (state.charts.actions) state.charts.actions.destroy();
       state.charts.actions = new Chart(actCtx, {
         type: 'bar',
-        data: { labels: Object.keys(stats.actionCounts), datasets: [{ label: 'العدد', data: Object.values(stats.actionCounts), backgroundColor: ['#0f4c3a', '#1d7a5f', '#c59f59', '#dc2626', '#0ea5e9'], borderRadius: 6 }] },
+        data: { labels: Object.keys(stats.actionCounts), datasets: [{ label: 'العدد', data: Object.values(stats.actionCounts), backgroundColor: ['#0f4c3a', '#1d7a5f', '#d97706', '#c59f59', '#dc2626', '#0ea5e9'], borderRadius: 6 }] },
         options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
       });
 
@@ -1588,6 +1675,11 @@
         }
         if (data.minFiles) state.minFiles = data.minFiles;
         if (data.defaultShift) state.defaultShift = data.defaultShift;
+        if (typeof data.managerPhone === 'string') {
+          state.managerPhone = data.managerPhone;
+          const mp = document.getElementById('managerPhoneInput');
+          if (mp) mp.value = data.managerPhone;
+        }
         if (data.recentEntries) state.entries = data.recentEntries;
         document.getElementById('connBadge').textContent = '🟢 متزامن مع Google Sheets';
         renderAlert(); populateDropdowns(); renderActionButtons(); renderRecentEntries(); setShift(state.defaultShift);
@@ -1625,13 +1717,123 @@
       document.getElementById('filesTextarea').addEventListener('input', updateFileCounter);
       document.getElementById('resetBtn').addEventListener('click', () => resetForm(true));
 
-      document.getElementById('officeSelect').addEventListener('change', (ev) => {
-        const hasOffice = Boolean(ev.target.value);
-        document.getElementById('complianceSection').classList.toggle('hidden', !hasOffice);
-        if (!hasOffice) {
-          document.getElementById('complianceInput').value = '';
-          document.getElementById('violationsBox').classList.add('hidden');
-          document.getElementById('violationNotesInput').value = '';
+      document.getElementById('officeSelect').addEventListener('change', () => {
+        updateComplianceModeUI();
+      });
+
+      function showSaveResultModal(isSuccess, opts) {
+        const modal = document.getElementById('saveResultModal');
+        const header = document.getElementById('saveModalHeader');
+        const icon = document.getElementById('saveModalIcon');
+        const title = document.getElementById('saveModalTitle');
+        const msg = document.getElementById('saveModalMessage');
+        const details = document.getElementById('saveModalDetails');
+        const helpBox = document.getElementById('managerHelpBox');
+        const okActions = document.getElementById('saveModalSuccessActions');
+        const errActions = document.getElementById('saveModalErrorActions');
+
+        helpBox.classList.add('hidden');
+        if (isSuccess) {
+          header.className = 'px-6 py-4 flex items-center gap-3 bg-emerald-800 text-white';
+          icon.textContent = '✅';
+          title.textContent = opts.title || 'تم حفظ السجل بنجاح في Google Sheets';
+          msg.textContent = opts.message || 'تم تسجيل ومزامنة المعاملة بنجاح في جدول البيانات المشترك.';
+          details.innerHTML = opts.detailsHtml || '';
+          details.classList.toggle('hidden', !opts.detailsHtml);
+          okActions.classList.remove('hidden');
+          errActions.classList.add('hidden');
+        } else {
+          header.className = 'px-6 py-4 flex items-center gap-3 bg-red-700 text-white';
+          icon.textContent = '⚠️';
+          title.textContent = 'لم يتم حفظ السجل في Google Sheets';
+          msg.textContent = 'حدث خطأ أثناء حفظ المعاملة في جدول Google Sheets، ولم يتم تسجيلها بعد. بياناتك ما زالت محفوظة في النموذج — يمكنك إعادة المحاولة الآن أو التواصل مع الإدارة للمساعدة.';
+          details.innerHTML = opts.errorText ? `<p class="font-bold text-red-800">تفاصيل الخطأ:</p><p class="font-mono text-[11px] text-red-700 break-words">${opts.errorText}</p>` : '';
+          details.classList.toggle('hidden', !opts.errorText);
+          okActions.classList.add('hidden');
+          errActions.classList.remove('hidden');
+        }
+        modal.classList.remove('hidden');
+      }
+
+      async function executeTransactionSubmit(payload) {
+        if (isApiConfigured()) {
+          const btn = document.getElementById('submitBtn');
+          btn.disabled = true; btn.textContent = 'جاري الحفظ والمزامنة...';
+          try {
+            const res = await apiCall('submitTransaction', { payload });
+            btn.disabled = false; btn.textContent = 'حفظ وتسجيل المعاملة';
+            if (!res || !res.ok) {
+              showSaveResultModal(false, { errorText: (res && res.error) ? res.error : 'رفض الخادم حفظ السجل.' });
+              return;
+            }
+            state.entries.unshift(res.entry);
+            renderRecentEntries();
+            resetForm(true);
+            const e = res.entry;
+            showSaveResultModal(true, {
+              title: 'تم حفظ السجل بنجاح في Google Sheets',
+              message: 'تمت مزامنة السجل وتأكيد حفظه في جدول السجل العقاري بنجاح.',
+              detailsHtml: `
+                <div><strong>الموظف:</strong> ${e.empName || e.empId}</div>
+                <div><strong>المعاملة:</strong> <span class="font-mono font-bold">${e.txNumber || e.txType}</span></div>
+                <div><strong>الإجراء:</strong> <span class="font-bold text-emerald-800">${e.action}</span> — <strong>الفترة:</strong> ${e.shift}</div>
+                ${e.office ? `<div><strong>المكتب العقاري:</strong> ${e.office} (${e.compliance})</div>` : ''}
+                ${res.row ? `<div class="text-[11px] text-slate-500">رقم الصف المسجل في Google Sheet: #${res.row}</div>` : ''}
+              `
+            });
+          } catch (err) {
+            btn.disabled = false; btn.textContent = 'حفظ وتسجيل المعاملة';
+            showSaveResultModal(false, { errorText: err.message || 'تعذر الاتصال بخادم Google Sheets.' });
+          }
+        } else {
+          const emp = state.employees.find(e => e.id === payload.empId);
+          let code = '', txType = '', storedTx = payload.txNumber, fileCount = 1;
+          if (payload.mode === 'office') { code = 'ا'; txType = 'اعمال مكتبية'; storedTx = `أعمال مكتبية (${payload.filesList.length} ملف)`; fileCount = payload.filesList.length; }
+          else if (payload.mode === 'initiative') { code = 'م'; txType = 'مبادرة'; storedTx = `مبادرة (${payload.filesList.length} ملف)`; fileCount = payload.filesList.length; }
+          else {
+            code = (payload.txNumber.match(/^([^-]+)/) || ['', ''])[1].trim().toUpperCase();
+            const f = state.transactionTypes.find(t => t.code.toUpperCase() === code) || (/^OV/i.test(code) ? { name: 'معاملات OV' } : null);
+            txType = f ? f.name : code;
+          }
+          let mergedNotes = payload.notes;
+          if (payload.incompleteNotes) mergedNotes = mergedNotes ? `[ملاحظة نواقص]: ${payload.incompleteNotes} | ${mergedNotes}` : `[ملاحظة نواقص]: ${payload.incompleteNotes}`;
+          if (payload.violationNotes) mergedNotes = mergedNotes ? `[ملاحظة مخالفة المكتب]: ${payload.violationNotes} | ${mergedNotes}` : `[ملاحظة مخالفة المكتب]: ${payload.violationNotes}`;
+          const localEntry = {
+            empId: payload.empId, empName: emp ? emp.name : payload.empId, txCode: code, date: todayISO(),
+            txNumber: storedTx, txType, action: payload.action, office: payload.office, compliance: payload.compliance,
+            violations: (payload.violations || []).join('، '), shift: payload.shift, fileCount, notes: mergedNotes
+          };
+          state.entries.unshift(localEntry);
+          renderRecentEntries();
+          resetForm(true);
+          showSaveResultModal(true, {
+            title: 'تم التسجيل محلياً (وضع المعاينة)',
+            message: 'تم حفظ السجل في وضع المعاينة المحلية. أضف رابط Apps Script في GAS_API_URL للمزامنة الفعلية مع Google Sheets.',
+            detailsHtml: `
+              <div><strong>الموظف:</strong> ${localEntry.empName}</div>
+              <div><strong>المعاملة:</strong> <span class="font-mono font-bold">${localEntry.txNumber}</span></div>
+              <div><strong>الإجراء:</strong> <span class="font-bold text-emerald-800">${localEntry.action}</span> — <strong>الفترة:</strong> ${localEntry.shift}</div>
+              ${localEntry.office ? `<div><strong>المكتب العقاري:</strong> ${localEntry.office} (${localEntry.compliance})</div>` : ''}
+            `
+          });
+        }
+      }
+
+      document.getElementById('closeSaveModalSuccessBtn').addEventListener('click', () => document.getElementById('saveResultModal').classList.add('hidden'));
+      document.getElementById('closeSaveModalErrorBtn').addEventListener('click', () => document.getElementById('saveResultModal').classList.add('hidden'));
+      document.getElementById('retrySaveBtn').addEventListener('click', () => {
+        document.getElementById('saveResultModal').classList.add('hidden');
+        if (state.lastSubmitPayload) executeTransactionSubmit(state.lastSubmitPayload);
+      });
+      document.getElementById('callManagerBtn').addEventListener('click', () => {
+        const helpBox = document.getElementById('managerHelpBox');
+        const helpText = document.getElementById('managerHelpText');
+        helpBox.classList.remove('hidden');
+        if (state.managerPhone) {
+          helpText.innerHTML = `يرجى الاتصال بالإدارة على الرقم: <a href="tel:${state.managerPhone}" dir="ltr" class="font-mono font-bold underline text-emerald-900">${state.managerPhone}</a>`;
+          window.location.href = 'tel:' + state.managerPhone;
+        } else {
+          helpText.textContent = 'يرجى التواصل المباشر مع مدير / مشرف دائرة السجل العقاري للمساعدة في التحقق من اتصال جدول Google Sheets (يمكن للإدارة إضافة رقم الهاتف من بوابة الإدارة > الإعدادات).';
         }
       });
 
@@ -1642,12 +1844,14 @@
         const shift = document.getElementById('shiftInput').value || state.defaultShift;
         const action = document.getElementById('actionInput').value;
         const txNumber = document.getElementById('txNumberInput').value.trim();
-        const isRnOrPs = (mode === 'standard') && /^(RN|PS)/i.test(txNumber);
+        const isRnOrPs = (mode === 'standard') && /^(RN|PS|OV)/i.test(txNumber);
         const office = isRnOrPs ? document.getElementById('officeSelect').value : '';
-        const compliance = (isRnOrPs && office) ? document.getElementById('complianceInput').value : '';
-        const violations = (isRnOrPs && office && compliance === 'غير مستوفي')
+        const compliance = (isRnOrPs && office)
+          ? (action === 'نواقص' ? document.getElementById('complianceInput').value : 'مستوفي')
+          : '';
+        const violations = (isRnOrPs && office && action === 'نواقص' && compliance === 'غير مستوفي')
           ? [...document.querySelectorAll('input[name="violationCheck"]:checked')].map(c => c.value) : [];
-        const violationNotes = (isRnOrPs && office && compliance === 'غير مستوفي')
+        const violationNotes = (isRnOrPs && office && action === 'نواقص' && compliance === 'غير مستوفي')
           ? document.getElementById('violationNotesInput').value.trim() : '';
         const incompleteNotes = (isRnOrPs && action === 'نواقص')
           ? document.getElementById('incompleteNotesInput').value.trim() : '';
@@ -1667,47 +1871,14 @@
         if (isRnOrPs && action === 'نواقص' && !incompleteNotes) {
           return showToast('يرجى كتابة ملاحظات النواقص لهذه المعاملة.', true);
         }
-        if (isRnOrPs && office) {
+        if (isRnOrPs && office && action === 'نواقص') {
           if (!compliance) return showToast('يرجى تحديد تقييم استيفاء المكتب للمتطلبات.', true);
           if (compliance === 'غير مستوفي' && violations.length === 0) return showToast('يرجى تحديد مخالفة واحدة على الأقل.', true);
         }
 
         const payload = { empId, mode, txNumber, action, office, compliance, violations, violationNotes, incompleteNotes, shift, notes, filesList };
-        if (isApiConfigured()) {
-          const btn = document.getElementById('submitBtn');
-          btn.disabled = true; btn.textContent = 'جاري الحفظ والمزامنة...';
-          try {
-            const res = await apiCall('submitTransaction', { payload });
-            btn.disabled = false; btn.textContent = 'حفظ وتسجيل المعاملة';
-            if (!res.ok) return showToast(res.error || 'تعذر الحفظ.', true);
-            state.entries.unshift(res.entry);
-            renderRecentEntries(); resetForm(true);
-            showToast('تم حفظ ومزامنة المعاملة في Google Sheets بنجاح.', false);
-          } catch (e) {
-            btn.disabled = false; btn.textContent = 'حفظ وتسجيل المعاملة';
-            showToast('خطأ في الاتصال بالخادم: ' + e.message, true);
-          }
-        } else {
-          const emp = state.employees.find(e => e.id === empId);
-          let code = '', txType = '', storedTx = txNumber, fileCount = 1;
-          if (mode === 'office') { code = 'ا'; txType = 'اعمال مكتبية'; storedTx = `أعمال مكتبية (${filesList.length} ملف)`; fileCount = filesList.length; }
-          else if (mode === 'initiative') { code = 'م'; txType = 'مبادرة'; storedTx = `مبادرة (${filesList.length} ملف)`; fileCount = filesList.length; }
-          else {
-            code = (txNumber.match(/^([^-]+)/) || ['', ''])[1].trim().toUpperCase();
-            const f = state.transactionTypes.find(t => t.code.toUpperCase() === code);
-            txType = f ? f.name : code;
-          }
-          let mergedNotes = notes;
-          if (incompleteNotes) mergedNotes = mergedNotes ? `[ملاحظة نواقص]: ${incompleteNotes} | ${mergedNotes}` : `[ملاحظة نواقص]: ${incompleteNotes}`;
-          if (violationNotes) mergedNotes = mergedNotes ? `[ملاحظة مخالفة المكتب]: ${violationNotes} | ${mergedNotes}` : `[ملاحظة مخالفة المكتب]: ${violationNotes}`;
-          state.entries.unshift({
-            empId, empName: emp ? emp.name : empId, txCode: code, date: todayISO(),
-            txNumber: storedTx, txType, action, office, compliance,
-            violations: violations.join('، '), shift, fileCount, notes: mergedNotes
-          });
-          renderRecentEntries(); resetForm(true);
-          showToast('تم التسجيل محلياً (أضف رابط Apps Script في GAS_API_URL للمزامنة الحقيقية).', false);
-        }
+        state.lastSubmitPayload = payload;
+        await executeTransactionSubmit(payload);
       });
 
       document.getElementById('navEmpBtn').addEventListener('click', () => {
@@ -1897,6 +2068,17 @@
         }
         state.activeAlert = alertObj; renderAlert(); ev.target.reset();
         showToast('تم نشر التنبيه العاجل ومزامنته.', false);
+      });
+
+      document.getElementById('managerPhoneForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const phone = document.getElementById('managerPhoneInput').value.trim();
+        if (isApiConfigured()) {
+          const r = await apiCall('updateManagerPhone', { password: state.enteredPwd, phone });
+          if (!r.ok) return showToast(r.error || 'تعذر حفظ الرقم.', true);
+        }
+        state.managerPhone = phone;
+        showToast('تم حفظ رقم هاتف الإدارة للمساعدة بنجاح.', false);
       });
 
       document.getElementById('changePwdForm').addEventListener('submit', async (ev) => {
