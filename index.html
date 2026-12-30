@@ -138,9 +138,9 @@
             <div>
               <label class="block text-sm font-semibold text-slate-700 mb-1.5">تصنيف العمل</label>
               <div class="grid grid-cols-3 gap-2">
-                <button type="button" data-mode="standard" class="mode-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition border-emerald-700 bg-emerald-50 text-emerald-900">معاملة (RN / PS / OV / MOH)</button>
-                <button type="button" data-mode="office" class="mode-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition border-slate-200 bg-white text-slate-600 hover:bg-slate-50">أعمال مكتبية (≥10 ملفات)</button>
-                <button type="button" data-mode="initiative" class="mode-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition border-slate-200 bg-white text-slate-600 hover:bg-slate-50">مبادرة (≥10 ملفات)</button>
+                <button type="button" data-mode="standard" class="mode-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition border-emerald-700 bg-emerald-50 text-emerald-900">معاملات منصة أملاك</button>
+                <button type="button" data-mode="office" class="mode-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition border-slate-200 bg-white text-slate-600 hover:bg-slate-50">أعمال مكتبية (ملف فأكثر)</button>
+                <button type="button" data-mode="initiative" class="mode-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition border-slate-200 bg-white text-slate-600 hover:bg-slate-50">مبادرة (ملف فأكثر)</button>
               </div>
               <input type="hidden" id="modeInput" value="standard">
             </div>
@@ -175,13 +175,42 @@
             </div>
 
             <!-- Multi-File Input (Office Work / Initiatives) -->
-            <div id="multiFileFields" class="hidden space-y-2 bg-emerald-50/60 border border-emerald-200 rounded-xl p-4">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <label for="filesTextarea" class="text-sm font-bold text-emerald-950">أرقام الملفات (ملف واحد في كل سطر أو مفصول بفاصلة) <span class="text-red-500">*</span></label>
-                <span id="fileCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-800">0 / 10 ملفات كحد أدنى</span>
+            <div id="multiFileFields" class="hidden space-y-3 bg-emerald-50/60 border border-emerald-200 rounded-xl p-4">
+              <!-- Office Work Type Selector (ONLY for mode === 'office') -->
+              <div id="officeWorkTypeWrapper" class="hidden space-y-2.5">
+                <div>
+                  <label for="officeWorkTypeSelect" class="block text-sm font-bold text-emerald-950 mb-1">نوع العمل المكتبي <span class="text-red-500">*</span></label>
+                  <select id="officeWorkTypeSelect" class="w-full rounded-xl border border-emerald-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                    <option value="">-- اختر نوع العمل المكتبي --</option>
+                    <option value="حفظ ملفات">حفظ ملفات</option>
+                    <option value="استخراج ملفات">استخراج ملفات</option>
+                    <option value="مسح ضوئي للملفات">مسح ضوئي للملفات</option>
+                    <option value="تحديث بيانات الأراضي">تحديث بيانات الأراضي</option>
+                    <option value="ردود سلاسة">ردود سلاسة</option>
+                    <option value="أخرى">أخرى</option>
+                  </select>
+                </div>
+                <div id="officeWorkOtherWrapper" class="hidden">
+                  <label for="officeWorkOtherInput" class="block text-xs font-bold text-emerald-950 mb-1">وصف العمل المكتبي الآخر <span class="text-red-500">*</span></label>
+                  <textarea id="officeWorkOtherInput" rows="2" placeholder="اكتب وصفاً واضحاً للعمل المكتبي المنجز..." class="w-full rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"></textarea>
+                </div>
               </div>
-              <textarea id="filesTextarea" rows="5" dir="ltr" placeholder="9001001&#10;9001002&#10;9001003&#10;... (أدخل 10 ملفات على الأقل)" class="w-full rounded-xl border border-emerald-300 px-3 py-2 text-sm font-mono text-left bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700"></textarea>
-              <p class="text-xs text-emerald-800">قاعدة النظام: الحد الأدنى <span id="minFilesText" class="font-bold">10</span> ملفات في كل عملية تسجيل.</p>
+
+              <!-- Initiative Selector (ONLY for mode === 'initiative') -->
+              <div id="initiativeSelectWrapper" class="hidden space-y-2">
+                <label for="initiativeSelect" class="block text-sm font-bold text-emerald-950">اختر المبادرة <span class="text-red-500">*</span></label>
+                <select id="initiativeSelect" class="w-full rounded-xl border border-emerald-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                  <option value="">-- اختر المبادرة --</option>
+                </select>
+                <div id="initiativeDatesBadge" class="hidden rounded-lg bg-white border border-emerald-200 px-3 py-2 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2"></div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <label for="filesTextarea" class="text-sm font-bold text-emerald-950">أرقام الملفات (ملف واحد في كل سطر أو مفصول بفاصلة) <span class="text-red-500">*</span></label>
+                <span id="fileCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-800">0 / 1 ملف كحد أدنى</span>
+              </div>
+              <textarea id="filesTextarea" rows="4" dir="ltr" placeholder="9001001&#10;9001002&#10;... (أدخل ملفاً واحداً أو أكثر)" class="w-full rounded-xl border border-emerald-300 px-3 py-2 text-sm font-mono text-left bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700"></textarea>
+              <p class="text-xs text-emerald-800">قاعدة النظام: الحد الأدنى <span id="minFilesText" class="font-bold">1</span> ملف (ملف واحد فأكثر) في كل عملية تسجيل.</p>
             </div>
 
             <!-- Action Taken -->
@@ -203,7 +232,7 @@
             <!-- Broker Office & Compliance (ONLY visible when transaction starts with RN or PS) -->
             <div id="brokerOfficeWrapper" class="hidden space-y-3 pt-3 border-t border-emerald-200 bg-emerald-50/40 rounded-xl p-4">
               <div class="flex items-center justify-between">
-                <label for="officeSelect" class="block text-sm font-bold text-emerald-950">بيانات وتقييم المكتب العقاري (لمعاملات RN و PS و OV)</label>
+                <label for="officeSelect" class="block text-sm font-bold text-emerald-950">بيانات وتقييم المكتب العقاري (لمعاملات منصة أملاك: RN / PS / OV)</label>
                 <span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">RN / PS / OV</span>
               </div>
               <select id="officeSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 bg-white"></select>
@@ -254,10 +283,10 @@
               ضوابط وقواعد التسجيل المعتمدة
             </h3>
             <ul class="text-xs text-slate-600 space-y-2 leading-relaxed list-disc pr-4">
-              <li><strong class="text-slate-800">معاملات RN / PS / OV / MOH:</strong> يمكن اختيار <strong>مدقق ومفوض</strong> معاً لمعاملات <strong>RN / PS / OV</strong>. وإذا سُجلت كـ <strong>مدقق</strong> لا تُكرر؛ المسموح <strong>مفوض</strong> أو <strong>موثق</strong> أو <strong>نواقص</strong>.</li>
-              <li><strong class="text-slate-800">حالة النواقص وملاحظاتها:</strong> عند تسجيل معاملة <strong>RN / PS / OV</strong> كـ <strong>نواقص</strong> يظهر مربع ملاحظات النواقص، وتظهر آخر ملاحظة نواقص تلقائياً كـ <strong class="text-red-700">تنبيه أحمر</strong> عند إعادة إدخال المعاملة.</li>
-              <li><strong class="text-slate-800">تقييم المكاتب العقارية (RN / PS / OV):</strong> تُعتبر المعاملة <strong>مستوفية تلقائياً</strong> في جميع الإجراءات، ويظهر خيار <strong>غير مستوفي</strong> وقائمة المخالفات فقط عند اختيار إجراء <strong>نواقص</strong>.</li>
-              <li><strong class="text-slate-800">الأعمال المكتبية والمبادرات:</strong> يُشترط إدخال <strong>10 ملفات كحد أدنى</strong> في كل سجل.</li>
+              <li><strong class="text-slate-800">معاملات منصة أملاك (RN / PS / OV / MOH):</strong> يمكن اختيار <strong>مدقق ومفوض</strong> معاً لمعاملات <strong>RN / PS / OV</strong>. وإذا سُجلت كـ <strong>مدقق</strong> لا تُكرر؛ المسموح <strong>مفوض</strong> أو <strong>موثق</strong> أو <strong>نواقص</strong>.</li>
+              <li><strong class="text-slate-800">حالة النواقص وملاحظاتها:</strong> عند تسجيل معاملة <strong>منصة أملاك (RN / PS / OV)</strong> كـ <strong>نواقص</strong> يظهر مربع ملاحظات النواقص، وتظهر آخر ملاحظة نواقص تلقائياً كـ <strong class="text-red-700">تنبيه أحمر</strong> عند إعادة إدخال المعاملة.</li>
+              <li><strong class="text-slate-800">تقييم المكاتب العقارية (منصة أملاك):</strong> تُعتبر المعاملة <strong>مستوفية تلقائياً</strong> في جميع الإجراءات، ويظهر خيار <strong>غير مستوفي</strong> وقائمة المخالفات فقط عند اختيار إجراء <strong>نواقص</strong>.</li>
+              <li><strong class="text-slate-800">الأعمال المكتبية والمبادرات:</strong> يُقبل إدخال <strong>ملف واحد فأكثر</strong> مع تحديد نوع العمل المكتبي أو اختيار المبادرة المعتمدة من الإدارة.</li>
               <li><strong class="text-slate-800">الفترة الافتراضية:</strong> الصباحية تلقائياً ما لم يغيّرها الموظف للمسائية.</li>
             </ul>
           </div>
@@ -546,6 +575,31 @@
           <div id="violationsChips" class="flex flex-wrap gap-1.5 max-h-56 overflow-y-auto pt-1"></div>
         </div>
 
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 lg:col-span-2">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-emerald-950">إدارة قائمة المبادرات (إضافة / حذف مع تاريخ البداية والانتهاء)</h3>
+            <span id="initiativesCountLabel" class="text-xs font-bold text-emerald-800"></span>
+          </div>
+          <form id="addInitiativeForm" class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+            <div class="md:col-span-5">
+              <label for="newInitName" class="block text-xs font-semibold text-slate-600 mb-1">اسم المبادرة <span class="text-red-500">*</span></label>
+              <input id="newInitName" type="text" required placeholder="مثال: مبادرة أرشفة ملفات السجل العقاري" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            </div>
+            <div class="md:col-span-3">
+              <label for="newInitStart" class="block text-xs font-semibold text-slate-600 mb-1">تاريخ البداية <span class="text-red-500">*</span></label>
+              <input id="newInitStart" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+            </div>
+            <div class="md:col-span-3">
+              <label for="newInitDue" class="block text-xs font-semibold text-slate-600 mb-1">تاريخ الانتهاء / الاستحقاق <span class="text-red-500">*</span></label>
+              <input id="newInitDue" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+            </div>
+            <div class="md:col-span-1">
+              <button type="submit" class="w-full bg-emerald-800 hover:bg-emerald-900 text-white px-3 py-2 rounded-xl text-sm font-bold">إضافة</button>
+            </div>
+          </form>
+          <div id="initiativesMgmtList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-64 overflow-y-auto pt-1"></div>
+        </div>
+
         <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
           <div class="flex items-center justify-between gap-2">
             <h3 class="text-sm font-bold text-emerald-950">طلبات تعديل التنبيهات من الموظفين (الموافقة / الرفض)</h3>
@@ -812,7 +866,10 @@
         text: 'RN07A-4338994 يرجى الانتباه من المعاملة حيث ان العقار عبارة عن مسكن اجتماعي لا يمكن ان ينتقل بالارث الا بموافقة من الاسكان الاجتماعي'
       },
       pendingAlerts: [],
-      minFiles: 10,
+      initiatives: [
+        { name: 'مبادرة أرشفة وتحديث ملفات السجل العقاري', startDate: '2026-01-01', dueDate: '2026-12-31' }
+      ],
+      minFiles: 1,
       defaultShift: 'الفترة الصباحية',
       managerPhone: '',
       lastSubmitPayload: null,
@@ -897,7 +954,36 @@
           <span>${v}</span>
         </label>
       `).join('');
+      const initSel = document.getElementById('initiativeSelect');
+      if (initSel) {
+        const prevInit = initSel.value;
+        initSel.innerHTML = '<option value="">-- اختر المبادرة --</option>' +
+          state.initiatives.map(i => `<option value="${i.name.replace(/"/g, '&quot;')}">${i.name}</option>`).join('');
+        if (prevInit) initSel.value = prevInit;
+        updateInitiativeDatesUI();
+      }
       document.getElementById('minFilesText').textContent = state.minFiles;
+    }
+
+    function updateInitiativeDatesUI() {
+      const sel = document.getElementById('initiativeSelect');
+      const badge = document.getElementById('initiativeDatesBadge');
+      if (!sel || !badge) return;
+      const found = state.initiatives.find(i => i.name === sel.value);
+      if (!found) {
+        badge.classList.add('hidden');
+        return;
+      }
+      const today = todayISO();
+      const isExpired = found.dueDate && found.dueDate < today;
+      badge.classList.remove('hidden');
+      badge.innerHTML = `
+        <div class="flex flex-wrap items-center gap-3">
+          <span>📅 <strong>البداية:</strong> <span class="font-mono">${found.startDate || '—'}</span></span>
+          <span>⏳ <strong>الاستحقاق:</strong> <span class="font-mono">${found.dueDate || '—'}</span></span>
+        </div>
+        <span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${isExpired ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-900'}">${isExpired ? 'انتهت المدة' : 'نشطة'}</span>
+      `;
     }
 
     function renderActionButtons() {
@@ -1089,7 +1175,7 @@
       const files = parseFilesList();
       const badge = document.getElementById('fileCountBadge');
       const ok = files.length >= state.minFiles;
-      badge.textContent = `${files.length} / ${state.minFiles} ملفات كحد أدنى`;
+      badge.textContent = `${files.length} / ${state.minFiles} ملف كحد أدنى`;
       badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full ' + (ok ? 'bg-emerald-100 text-emerald-900' : 'bg-red-100 text-red-800');
     }
 
@@ -1133,6 +1219,17 @@
       const isMulti = (mode === 'office' || mode === 'initiative');
       document.getElementById('standardFields').classList.toggle('hidden', isMulti);
       document.getElementById('multiFileFields').classList.toggle('hidden', !isMulti);
+      document.getElementById('officeWorkTypeWrapper').classList.toggle('hidden', mode !== 'office');
+      document.getElementById('initiativeSelectWrapper').classList.toggle('hidden', mode !== 'initiative');
+      if (mode !== 'office') {
+        document.getElementById('officeWorkTypeSelect').value = '';
+        document.getElementById('officeWorkOtherWrapper').classList.add('hidden');
+        document.getElementById('officeWorkOtherInput').value = '';
+      }
+      if (mode !== 'initiative') {
+        document.getElementById('initiativeSelect').value = '';
+        document.getElementById('initiativeDatesBadge').classList.add('hidden');
+      }
       updateBrokerSectionVisibility();
       if (isMulti) { applyRuleUI({ isControlled: false, allowedActions: ALL_ACTIONS, message: '' }); updateFileCounter(); }
       else handleTxNumberChange();
@@ -1570,6 +1667,7 @@
       }));
 
       renderPendingAlerts();
+      renderInitiativesMgmtList();
       document.getElementById('violationCountLabel').textContent = `${state.violations.length} مخالفة`;
       document.getElementById('violationsChips').innerHTML = state.violations.map((v, i) => `
         <span class="inline-flex items-center gap-1.5 text-xs bg-red-50 border border-red-200 text-red-900 px-2.5 py-1 rounded-lg">
@@ -1587,6 +1685,47 @@
           state.violations = state.violations.filter(x => x !== violationName);
           populateDropdowns(); renderMgmtLists();
           showToast('تم حذف المخالفة بنجاح.', false);
+        });
+      }));
+    }
+
+    function renderInitiativesMgmtList() {
+      const box = document.getElementById('initiativesMgmtList');
+      const lbl = document.getElementById('initiativesCountLabel');
+      if (lbl) lbl.textContent = `${state.initiatives.length} مبادرة`;
+      if (!box) return;
+      if (state.initiatives.length === 0) {
+        box.innerHTML = '<div class="md:col-span-2 text-xs text-slate-400 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-center">لا توجد مبادرات مضافة حالياً.</div>';
+        return;
+      }
+      const today = todayISO();
+      box.innerHTML = state.initiatives.map((item, idx) => {
+        const isExpired = item.dueDate && item.dueDate < today;
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/80 p-3 flex items-start justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs sm:text-sm font-bold text-emerald-950">${item.name}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isExpired ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}">${isExpired ? 'منتهية' : 'نشطة'}</span>
+              </div>
+              <p class="text-[11px] text-slate-600">البداية: <span class="font-mono font-semibold">${item.startDate || '—'}</span> &nbsp;|&nbsp; الاستحقاق: <span class="font-mono font-semibold">${item.dueDate || '—'}</span></p>
+            </div>
+            <button type="button" data-del-init="${idx}" class="del-init-btn text-xs text-red-700 hover:underline font-bold shrink-0">حذف</button>
+          </div>
+        `;
+      }).join('');
+      box.querySelectorAll('.del-init-btn').forEach(btn => btn.addEventListener('click', () => {
+        const item = state.initiatives[Number(btn.dataset.delInit)];
+        if (!item) return;
+        askConfirm(`هل تريد حذف المبادرة "${item.name}" من القائمة؟`, async () => {
+          if (isApiConfigured()) {
+            const r = await apiCall('deleteInitiative', { password: state.enteredPwd, name: item.name });
+            if (!r.ok) return showToast(r.error || 'تعذر حذف المبادرة.', true);
+          }
+          state.initiatives = state.initiatives.filter(x => x.name !== item.name);
+          populateDropdowns();
+          renderInitiativesMgmtList();
+          showToast('تم حذف المبادرة بنجاح.', false);
         });
       }));
     }
@@ -1668,12 +1807,13 @@
         if (data.transactionTypes) state.transactionTypes = data.transactionTypes;
         if (data.offices) state.offices = data.offices;
         if (data.violations) state.violations = data.violations;
+        if (Array.isArray(data.initiatives)) state.initiatives = data.initiatives;
         if (data.activeAlert) state.activeAlert = data.activeAlert;
         if (typeof data.pendingAlertsCount === 'number') {
           const b = document.getElementById('pendingAlertsBadge');
           if (b) { b.textContent = data.pendingAlertsCount; b.classList.toggle('hidden', data.pendingAlertsCount === 0); }
         }
-        if (data.minFiles) state.minFiles = data.minFiles;
+        state.minFiles = 1;
         if (data.defaultShift) state.defaultShift = data.defaultShift;
         if (typeof data.managerPhone === 'string') {
           state.managerPhone = data.managerPhone;
@@ -1715,6 +1855,12 @@
       document.querySelectorAll('.comp-btn').forEach(b => b.addEventListener('click', () => setCompliance(b.dataset.compliance)));
       document.getElementById('txNumberInput').addEventListener('input', handleTxNumberChange);
       document.getElementById('filesTextarea').addEventListener('input', updateFileCounter);
+      document.getElementById('officeWorkTypeSelect').addEventListener('change', (ev) => {
+        const isOther = ev.target.value === 'أخرى';
+        document.getElementById('officeWorkOtherWrapper').classList.toggle('hidden', !isOther);
+        if (!isOther) document.getElementById('officeWorkOtherInput').value = '';
+      });
+      document.getElementById('initiativeSelect').addEventListener('change', updateInitiativeDatesUI);
       document.getElementById('resetBtn').addEventListener('click', () => resetForm(true));
 
       document.getElementById('officeSelect').addEventListener('change', () => {
@@ -1788,8 +1934,16 @@
         } else {
           const emp = state.employees.find(e => e.id === payload.empId);
           let code = '', txType = '', storedTx = payload.txNumber, fileCount = 1;
-          if (payload.mode === 'office') { code = 'ا'; txType = 'اعمال مكتبية'; storedTx = `أعمال مكتبية (${payload.filesList.length} ملف)`; fileCount = payload.filesList.length; }
-          else if (payload.mode === 'initiative') { code = 'م'; txType = 'مبادرة'; storedTx = `مبادرة (${payload.filesList.length} ملف)`; fileCount = payload.filesList.length; }
+          if (payload.mode === 'office') {
+            code = 'ا'; txType = 'اعمال مكتبية';
+            const workLabel = payload.officeWorkType === 'أخرى' ? `أخرى: ${payload.officeWorkOther}` : payload.officeWorkType;
+            storedTx = `${workLabel} (${payload.filesList.length} ملف)`;
+            fileCount = payload.filesList.length;
+          } else if (payload.mode === 'initiative') {
+            code = 'م'; txType = 'مبادرة';
+            storedTx = `${payload.initiativeName} (${payload.filesList.length} ملف)`;
+            fileCount = payload.filesList.length;
+          }
           else {
             code = (payload.txNumber.match(/^([^-]+)/) || ['', ''])[1].trim().toUpperCase();
             const f = state.transactionTypes.find(t => t.code.toUpperCase() === code) || (/^OV/i.test(code) ? { name: 'معاملات OV' } : null);
@@ -1861,9 +2015,21 @@
         if (!action) return showToast('يرجى اختيار الإجراء المتخذ.', true);
 
         let filesList = [];
+        let officeWorkType = '';
+        let officeWorkOther = '';
+        let initiativeName = '';
         if (mode === 'office' || mode === 'initiative') {
           filesList = parseFilesList();
-          if (filesList.length < state.minFiles) return showToast(`يجب إدخال ${state.minFiles} ملفات على الأقل (المدخل: ${filesList.length}).`, true);
+          if (filesList.length < state.minFiles) return showToast('يجب إدخال ملف واحد على الأقل.', true);
+          if (mode === 'office') {
+            officeWorkType = document.getElementById('officeWorkTypeSelect').value;
+            officeWorkOther = document.getElementById('officeWorkOtherInput').value.trim();
+            if (!officeWorkType) return showToast('يرجى اختيار نوع العمل المكتبي.', true);
+            if (officeWorkType === 'أخرى' && !officeWorkOther) return showToast('يرجى كتابة وصف العمل المكتبي الآخر.', true);
+          } else {
+            initiativeName = document.getElementById('initiativeSelect').value;
+            if (!initiativeName) return showToast('يرجى اختيار المبادرة من القائمة.', true);
+          }
         } else {
           if (!txNumber) return showToast('يرجى إدخال رقم المعاملة.', true);
           if (state.currentRule.isControlled && !state.currentRule.allowedActions.includes(action)) return showToast(state.currentRule.message, true);
@@ -1876,7 +2042,7 @@
           if (compliance === 'غير مستوفي' && violations.length === 0) return showToast('يرجى تحديد مخالفة واحدة على الأقل.', true);
         }
 
-        const payload = { empId, mode, txNumber, action, office, compliance, violations, violationNotes, incompleteNotes, shift, notes, filesList };
+        const payload = { empId, mode, txNumber, action, office, compliance, violations, violationNotes, incompleteNotes, officeWorkType, officeWorkOther, initiativeName, shift, notes, filesList };
         state.lastSubmitPayload = payload;
         await executeTransactionSubmit(payload);
       });
@@ -1997,6 +2163,26 @@
         if (!state.offices.includes(officeName)) state.offices.push(officeName);
         populateDropdowns(); renderMgmtLists(); ev.target.reset();
         showToast('تمت إضافة المكتب العقاري ومزامنته.', false);
+      });
+
+      document.getElementById('addInitiativeForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const name = document.getElementById('newInitName').value.trim();
+        const startDate = document.getElementById('newInitStart').value;
+        const dueDate = document.getElementById('newInitDue').value;
+        if (!name || !startDate || !dueDate) return showToast('يرجى إدخال اسم المبادرة وتاريخ البداية والانتهاء.', true);
+        if (dueDate < startDate) return showToast('تاريخ الانتهاء يجب أن يكون بعد تاريخ البداية.', true);
+        const initiative = { name, startDate, dueDate };
+        if (isApiConfigured()) {
+          const r = await apiCall('saveInitiative', { password: state.enteredPwd, initiative });
+          if (!r.ok) return showToast(r.error || 'تعذر حفظ المبادرة.', true);
+        }
+        const idx = state.initiatives.findIndex(x => x.name === name);
+        if (idx >= 0) state.initiatives[idx] = initiative; else state.initiatives.push(initiative);
+        populateDropdowns();
+        renderInitiativesMgmtList();
+        ev.target.reset();
+        showToast('تمت إضافة المبادرة ومزامنتها بنجاح.', false);
       });
 
       document.getElementById('addViolationForm').addEventListener('submit', async (ev) => {
